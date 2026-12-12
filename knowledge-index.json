@@ -175,5 +175,24 @@
     "summary": "从读取来源与假想事务出发，解释视图等价、多重图及弧对约束，完整分析三个与四个事务的例题，保留五处交互演示。",
     "date": "2026-12-12",
     "path": "pages/computer-science/advanced-database/2026-12-12-view-serializability.html"
+  },
+  {
+    "id": "2026-12-12-mvcc-lock-serializability-recovery",
+    "title": "MVCC、锁机制与可串行化及可恢复性",
+    "category": "高级数据库",
+    "tags": [
+      "MVCC",
+      "两阶段锁",
+      "严格2PL",
+      "可串行化",
+      "可恢复性",
+      "写偏斜",
+      "快照隔离",
+      "SSI",
+      "ARIES"
+    ],
+    "summary": "厘清事务调度理论、并发控制与故障恢复的关系，比较普通及严格两阶段锁、多版本可见性与写偏斜，保留三个交互实验。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-mvcc-lock-serializability-recovery.html"
   }
 ]
