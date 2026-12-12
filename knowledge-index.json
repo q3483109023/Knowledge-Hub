@@ -126,5 +126,21 @@
     "summary": "回复 15：单表与多表聚簇、连接查询 I/O、B+ 树和哈希定位。",
     "date": "2026-12-12",
     "path": "pages/computer-science/advanced-database/2026-12-12-multi-table-clustering.html"
+  },
+  {
+    "id": "2026-12-12-pin-latch-lock",
+    "title": "多个事务并发访问 Frame：Pin Count、Latch 与 Lock",
+    "category": "高级数据库",
+    "tags": [
+      "Pin Count",
+      "Latch",
+      "Lock",
+      "MVCC",
+      "缓冲区",
+      "并发控制"
+    ],
+    "summary": "区分页面驻留、物理结构与事务逻辑三层保护机制，含交互式 Pin Count 演示、丢失更新案例及考试答案。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-pin-latch-lock.html"
   }
 ]
