@@ -12,5 +12,21 @@
     "summary": "平台、仓库、网站托管与浏览器的关系，含交互式 B+ 树示例。",
     "date": "2026-12-12",
     "path": "pages/computer-science/2026-12-12-github-pages.html"
+  },
+  {
+    "id": "2026-12-12-metadata-system-catalog",
+    "title": "元数据与系统目录",
+    "category": "高级数据库",
+    "tags": [
+      "元数据",
+      "系统表",
+      "系统目录",
+      "数据字典",
+      "关系模式",
+      "数据库存储"
+    ],
+    "summary": "通过关系目录表、属性目录表、索引目录表等实例理解元数据的存储、使用与自举机制。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-metadata-system-catalog.html"
   }
 ]
