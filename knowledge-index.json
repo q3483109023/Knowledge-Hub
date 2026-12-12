@@ -28,5 +28,21 @@
     "summary": "通过关系目录表、属性目录表、索引目录表等实例理解元数据的存储、使用与自举机制。",
     "date": "2026-12-12",
     "path": "pages/computer-science/advanced-database/2026-12-12-metadata-system-catalog.html"
+  },
+  {
+    "id": "2026-12-12-buffer-pool-architecture",
+    "title": "缓冲区架构与 Page、Frame",
+    "category": "高级数据库",
+    "tags": [
+      "缓冲区",
+      "缓冲池",
+      "页面",
+      "页框",
+      "Page Table",
+      "数据库存储"
+    ],
+    "summary": "缓冲区数据管理与管理器的职责、磁盘对应关系及 Page 与 Frame 的交互式页面调入过程。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-buffer-pool-architecture.html"
   }
 ]
