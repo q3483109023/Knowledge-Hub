@@ -44,5 +44,87 @@
     "summary": "缓冲区数据管理与管理器的职责、磁盘对应关系及 Page 与 Frame 的交互式页面调入过程。",
     "date": "2026-12-12",
     "path": "pages/computer-science/advanced-database/2026-12-12-buffer-pool-architecture.html"
+  },
+  {
+    "id": "2026-12-12-heap-free-space-map",
+    "title": "堆表的多级空闲空间数组",
+    "category": "高级数据库",
+    "tags": [
+      "堆表",
+      "FSM",
+      "空闲空间",
+      "页面",
+      "量化编码"
+    ],
+    "summary": "回复 01–04：空闲空间编码、一级与二级数组、搜索剪枝及交互查找。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-heap-free-space-map.html"
+  },
+  {
+    "id": "2026-12-12-ordered-file-bplus-tree",
+    "title": "顺序表与 B+ 树文件组织原理",
+    "category": "高级数据库",
+    "tags": [
+      "顺序表",
+      "B+ 树",
+      "页面",
+      "分隔键",
+      "页面分裂",
+      "扇出"
+    ],
+    "summary": "回复 05–08：记录物理与逻辑顺序、B+ 树页面组织、分隔键和非叶节点。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-ordered-file-bplus-tree.html"
+  },
+  {
+    "id": "2026-12-12-bplus-tree-index-taxonomy",
+    "title": "B+ 树索引与聚簇、稠密及稀疏索引",
+    "category": "高级数据库",
+    "tags": [
+      "B+ 树",
+      "索引",
+      "聚簇索引",
+      "非聚簇索引",
+      "稠密索引",
+      "稀疏索引",
+      "RID",
+      "回表"
+    ],
+    "summary": "回复 09–12：五种索引和文件组织结构、页面访问路径、范围查询及复杂度对比。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-bplus-tree-index-taxonomy.html"
+  },
+  {
+    "id": "2026-12-12-hash-file-and-index",
+    "title": "哈希文件组织与静态、可扩展、线性哈希索引",
+    "category": "高级数据库",
+    "tags": [
+      "哈希索引",
+      "静态哈希",
+      "可扩展哈希",
+      "线性哈希",
+      "桶",
+      "全局深度",
+      "局部深度",
+      "分裂指针"
+    ],
+    "summary": "回复 13–14：哈希组织表、独立哈希索引、溢出链和两种动态扩容方法。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-hash-file-and-index.html"
+  },
+  {
+    "id": "2026-12-12-multi-table-clustering",
+    "title": "单表聚簇索引与多表聚簇文件组织",
+    "category": "高级数据库",
+    "tags": [
+      "聚簇索引",
+      "多表聚簇",
+      "连接查询",
+      "数据局部性",
+      "聚簇键"
+    ],
+    "summary": "回复 15：单表与多表聚簇、连接查询 I/O、B+ 树和哈希定位。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/advanced-database/2026-12-12-multi-table-clustering.html"
   }
 ]
