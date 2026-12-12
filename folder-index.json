@@ -2,5 +2,9 @@
   {
     "path": "pages/computer-science",
     "name": "计算机科学"
+  },
+  {
+    "path": "pages/computer-science/advanced-database",
+    "name": "高级数据库"
   }
 ]
