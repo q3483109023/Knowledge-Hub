@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "id": "2026-12-12-github-pages",
+    "title": "GitHub、仓库与 GitHub Pages 的关系",
+    "category": "计算机科学",
+    "tags": [
+      "GitHub",
+      "Pages",
+      "静态网站",
+      "B+ 树"
+    ],
+    "summary": "平台、仓库、网站托管与浏览器的关系，含交互式 B+ 树示例。",
+    "date": "2026-12-12",
+    "path": "pages/computer-science/2026-12-12-github-pages.html"
+  }
+]
