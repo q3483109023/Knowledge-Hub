@@ -266,5 +266,23 @@
     "summary": "通过账户案例解释七种闪回功能、历史版本与恢复机制，保留闪回查询、闪回表和回收站三个交互演示。",
     "date": "2026-12-13",
     "path": "pages/computer-science/advanced-database/2026-12-13-database-flashback.html"
+  },
+  {
+    "id": "2026-12-13-lock-based-scheduler",
+    "title": "封锁调度器结构：封锁一致性管理、动作请求处理与锁表",
+    "category": "高级数据库",
+    "tags": [
+      "封锁调度器",
+      "Lock Table",
+      "共享锁",
+      "排他锁",
+      "锁相容性",
+      "2PL",
+      "Strict 2PL",
+      "等待队列"
+    ],
+    "summary": "解释封锁调度器两部分的分工、锁表与相容矩阵、事务释放锁后的重新调度，保留七阶段交互演示。",
+    "date": "2026-12-13",
+    "path": "pages/computer-science/advanced-database/2026-12-13-lock-based-scheduler.html"
   }
 ]
