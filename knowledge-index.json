@@ -213,5 +213,24 @@
     "summary": "比较三类检查点的刷盘方式、恢复边界与并发影响，包含增量刷脏交互演示及 LSN 概念关系。",
     "date": "2026-12-13",
     "path": "pages/computer-science/advanced-database/2026-12-13-checkpoint-mechanisms.html"
+  },
+  {
+    "id": "2026-12-13-fuzzy-checkpoint-background-flushing",
+    "title": "模糊检查点、后台刷脏与 ARIES 恢复的关系",
+    "category": "高级数据库",
+    "tags": [
+      "模糊检查点",
+      "增量检查点",
+      "后台刷脏",
+      "ARIES",
+      "DPT",
+      "ATT",
+      "REDO",
+      "UNDO",
+      "WAL"
+    ],
+    "summary": "解释检查点线程、刷脏线程与日志线程的分工，区分 DPT 实时状态与持久化快照，保留五阶段交互及三阶段恢复起点示意。",
+    "date": "2026-12-13",
+    "path": "pages/computer-science/advanced-database/2026-12-13-fuzzy-checkpoint-background-flushing.html"
   }
 ]
