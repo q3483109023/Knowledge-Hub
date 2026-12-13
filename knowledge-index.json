@@ -194,5 +194,24 @@
     "summary": "厘清事务调度理论、并发控制与故障恢复的关系，比较普通及严格两阶段锁、多版本可见性与写偏斜，保留三个交互实验。",
     "date": "2026-12-12",
     "path": "pages/computer-science/advanced-database/2026-12-12-mvcc-lock-serializability-recovery.html"
+  },
+  {
+    "id": "2026-12-13-checkpoint-mechanisms",
+    "title": "全量检查点、模糊检查点与增量检查点",
+    "category": "高级数据库",
+    "tags": [
+      "检查点",
+      "全量检查点",
+      "模糊检查点",
+      "增量检查点",
+      "ARIES",
+      "WAL",
+      "DPT",
+      "ATT",
+      "LSN"
+    ],
+    "summary": "比较三类检查点的刷盘方式、恢复边界与并发影响，包含增量刷脏交互演示及 LSN 概念关系。",
+    "date": "2026-12-13",
+    "path": "pages/computer-science/advanced-database/2026-12-13-checkpoint-mechanisms.html"
   }
 ]
