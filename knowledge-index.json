@@ -232,5 +232,39 @@
     "summary": "解释检查点线程、刷脏线程与日志线程的分工，区分 DPT 实时状态与持久化快照，保留五阶段交互及三阶段恢复起点示意。",
     "date": "2026-12-13",
     "path": "pages/computer-science/advanced-database/2026-12-13-fuzzy-checkpoint-background-flushing.html"
+  },
+  {
+    "id": "2026-12-13-incremental-differential-backup",
+    "title": "增量备份与差异备份",
+    "category": "高级数据库",
+    "tags": [
+      "增量备份",
+      "差异备份",
+      "全量备份",
+      "备份链",
+      "介质故障",
+      "ARIES"
+    ],
+    "summary": "比较备份基准、文件大小、备份链和恢复成本，包含数据库备份恢复交互演示。",
+    "date": "2026-12-13",
+    "path": "pages/computer-science/advanced-database/2026-12-13-incremental-differential-backup.html"
+  },
+  {
+    "id": "2026-12-13-database-flashback",
+    "title": "数据库闪回技术",
+    "category": "高级数据库",
+    "tags": [
+      "Flashback",
+      "UNDO",
+      "MVCC",
+      "闪回查询",
+      "闪回数据归档",
+      "闪回表",
+      "回收站",
+      "闪回数据库"
+    ],
+    "summary": "通过账户案例解释七种闪回功能、历史版本与恢复机制，保留闪回查询、闪回表和回收站三个交互演示。",
+    "date": "2026-12-13",
+    "path": "pages/computer-science/advanced-database/2026-12-13-database-flashback.html"
   }
 ]
