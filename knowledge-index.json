@@ -369,5 +369,21 @@
     "summary": "以删除 61 为例，展示叶子节点合并、父节点下溢、内部节点借用及 35 上移和 61 下移的过程，保留分步轮转与点查询演示。",
     "date": "2026-12-14",
     "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-delete-61-rotation.html"
+  },
+  {
+    "id": "2026-12-15-dynamic-hashing",
+    "title": "动态哈希：可扩展哈希与线性哈希",
+    "category": "高级数据库",
+    "tags": [
+      "动态哈希",
+      "可扩展哈希",
+      "线性哈希",
+      "全局深度",
+      "局部深度",
+      "分裂指针"
+    ],
+    "summary": "说明动态哈希的局部扩容原理，比较可扩展哈希目录与线性哈希顺序分裂，保留四个交互演示。",
+    "date": "2026-12-15",
+    "path": "pages/computer-science/advanced-database/2026-12-15-dynamic-hashing.html"
   }
 ]
