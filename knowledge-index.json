@@ -304,5 +304,22 @@
     "summary": "系统讲解并发控制的理论、协议、调度器、锁管理、多版本机制与存储恢复实现之间的对应关系，包含五处交互演示。",
     "date": "2026-12-14",
     "path": "pages/computer-science/advanced-database/2026-12-14-concurrency-control-theory-implementation.html"
+  },
+  {
+    "id": "2026-12-14-index-organized-table-and-lookup",
+    "title": "索引组织表、堆组织表与回表",
+    "category": "高级数据库",
+    "tags": [
+      "索引组织表",
+      "堆表",
+      "B+ 树",
+      "聚集索引",
+      "回表",
+      "覆盖索引",
+      "RID"
+    ],
+    "summary": "解释堆组织表与索引组织表的物理结构、回表与覆盖索引，以及辅助索引逻辑指针的维护，保留查询路径交互演示。",
+    "date": "2026-12-14",
+    "path": "pages/computer-science/advanced-database/2026-12-14-index-organized-table-and-lookup.html"
   }
 ]
