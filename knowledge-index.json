@@ -385,5 +385,21 @@
     "summary": "说明动态哈希的局部扩容原理，比较可扩展哈希目录与线性哈希顺序分裂，保留四个交互演示。",
     "date": "2026-12-15",
     "path": "pages/computer-science/advanced-database/2026-12-15-dynamic-hashing.html"
+  },
+  {
+    "id": "2026-12-15-consistent-hashing",
+    "title": "一致性哈希：哈希环、数据迁移与虚拟节点",
+    "category": "高级数据库",
+    "tags": [
+      "一致性哈希",
+      "哈希环",
+      "数据分片",
+      "数据迁移",
+      "虚拟节点",
+      "负载均衡"
+    ],
+    "summary": "解释传统取模扩容的数据迁移问题、一致性哈希环、增删分片及虚拟节点，保留四个交互演示。",
+    "date": "2026-12-15",
+    "path": "pages/computer-science/advanced-database/2026-12-15-consistent-hashing.html"
   }
 ]
