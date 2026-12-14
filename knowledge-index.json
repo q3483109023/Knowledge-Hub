@@ -321,5 +321,21 @@
     "summary": "解释堆组织表与索引组织表的物理结构、回表与覆盖索引，以及辅助索引逻辑指针的维护，保留查询路径交互演示。",
     "date": "2026-12-14",
     "path": "pages/computer-science/advanced-database/2026-12-14-index-organized-table-and-lookup.html"
+  },
+  {
+    "id": "2026-12-14-bplus-tree-node-page-entry",
+    "title": "B+ 树的节点、页面与索引项",
+    "category": "高级数据库",
+    "tags": [
+      "B+ 树",
+      "索引项",
+      "叶子节点",
+      "页面",
+      "RID",
+      "填充率"
+    ],
+    "summary": "区分 B+ 树节点、页面与索引项，解释普通索引与聚集索引的页面容量、分裂和空间利用率，保留容量计算交互。",
+    "date": "2026-12-14",
+    "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-node-page-entry.html"
   }
 ]
