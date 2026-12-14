@@ -337,5 +337,21 @@
     "summary": "区分 B+ 树节点、页面与索引项，解释普通索引与聚集索引的页面容量、分裂和空间利用率，保留容量计算交互。",
     "date": "2026-12-14",
     "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-node-page-entry.html"
+  },
+  {
+    "id": "2026-12-14-bplus-tree-insertion-split",
+    "title": "B+ 树插入算法：中间键与节点分裂",
+    "category": "高级数据库",
+    "tags": [
+      "B+ 树",
+      "插入算法",
+      "中间键",
+      "节点分裂",
+      "Copy Up",
+      "Push Up"
+    ],
+    "summary": "解释中间键选择、叶子节点复制与内部节点提升的区别、分裂向上传播，保留两类节点分裂的分步交互演示。",
+    "date": "2026-12-14",
+    "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-insertion-split.html"
   }
 ]
