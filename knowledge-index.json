@@ -353,5 +353,21 @@
     "summary": "解释中间键选择、叶子节点复制与内部节点提升的区别、分裂向上传播，保留两类节点分裂的分步交互演示。",
     "date": "2026-12-14",
     "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-insertion-split.html"
+  },
+  {
+    "id": "2026-12-14-bplus-tree-delete-61-rotation",
+    "title": "B+ 树删除 61：叶子合并与内部节点借用",
+    "category": "高级数据库",
+    "tags": [
+      "B+ 树",
+      "删除算法",
+      "下溢",
+      "叶子合并",
+      "内部节点借用",
+      "分隔键轮转"
+    ],
+    "summary": "以删除 61 为例，展示叶子节点合并、父节点下溢、内部节点借用及 35 上移和 61 下移的过程，保留分步轮转与点查询演示。",
+    "date": "2026-12-14",
+    "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-delete-61-rotation.html"
   }
 ]
