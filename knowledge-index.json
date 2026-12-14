@@ -284,5 +284,25 @@
     "summary": "解释封锁调度器两部分的分工、锁表与相容矩阵、事务释放锁后的重新调度，保留七阶段交互演示。",
     "date": "2026-12-13",
     "path": "pages/computer-science/advanced-database/2026-12-13-lock-based-scheduler.html"
+  },
+  {
+    "id": "2026-12-14-concurrency-control-theory-implementation",
+    "title": "第8章 并发控制：从理论原理到数据库内核实现",
+    "category": "高级数据库",
+    "tags": [
+      "并发控制",
+      "可串行化",
+      "可恢复性",
+      "2PL",
+      "TO",
+      "OCC",
+      "MVCC",
+      "意向锁",
+      "谓词锁",
+      "ARIES"
+    ],
+    "summary": "系统讲解并发控制的理论、协议、调度器、锁管理、多版本机制与存储恢复实现之间的对应关系，包含五处交互演示。",
+    "date": "2026-12-14",
+    "path": "pages/computer-science/advanced-database/2026-12-14-concurrency-control-theory-implementation.html"
   }
 ]
