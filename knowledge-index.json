@@ -487,5 +487,22 @@
     "summary": "区分版本链与事务日志链，覆盖多版本撤销、不可恢复依赖、重复崩溃与 HuaDB 实现及潜在漏洞，含五处交互演示。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-aries-mvcc-version-undo.html"
+  },
+  {
+    "id": "2026-12-16-huadb-rollback-undo",
+    "title": "HuaDB 事务回滚：Rollback 与 Undo 的关系及执行过程",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Rollback",
+      "Undo",
+      "ARIES",
+      "MVCC",
+      "事务回滚",
+      "CLR"
+    ],
+    "summary": "区分事务回滚、日志逆操作和恢复阶段的撤销调度，追踪 HuaDB 的实际调用路径，包含两个交互演示。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-rollback-undo.html"
   }
 ]

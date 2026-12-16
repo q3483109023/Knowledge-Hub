@@ -1,0 +1,223 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 事务回滚：Rollback 与 Undo 的关系及执行过程</title><style>:root{color-scheme:light;--fg:#202b35;--line:#c9d2d9;--blue:#4387ce;--green:#16848d;--gold:#b67f27;--red:#b45353}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:24px 30px 65px;font:16px/1.8 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--fg);background:#fff}nav{border-bottom:1px solid var(--line);padding-bottom:14px;color:#64748b}a{color:#245f9a;overflow-wrap:anywhere}h1{font-size:25px;margin:42px 0 18px;line-height:1.45}h2{font-size:20px;margin:28px 0 12px}h3{font-size:18px}p{margin:12px 0}code{font-family:Consolas,monospace;font-size:.9em;background:#eff3f6;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{background:#f4f6f8;border:1px solid #dce3e8;padding:17px;border-radius:8px;overflow:auto;font:14px/1.6 Consolas,monospace;white-space:pre;tab-size:4}pre code{background:none;padding:0;overflow-wrap:normal}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce3e8;padding:9px;text-align:left;vertical-align:top}th{background:#f1f5f7}.tablewrap{overflow-x:auto;margin:15px 0}figure{margin:20px auto;padding:16px;border:1px solid var(--line);border-radius:9px;max-width:650px;background:#fbfcfd}figure svg{display:block;width:100%;height:auto}.node{text-align:center;border:1px solid #9eacb7;background:#f2f5f7;border-radius:6px;padding:9px 6px;line-height:1.45;overflow-wrap:anywhere}.node strong{font-size:14px}.node small{display:block;font-size:12px;margin-top:4px}.blue{background:#edf4fc!important;border-color:var(--blue)!important}.green{background:#e7f4f0!important;border-color:var(--green)!important}.gold{background:#fcf3e4!important;border-color:var(--gold)!important}.red{background:#fcecea!important;border-color:var(--red)!important}.blueText{color:var(--blue)}.greenText{color:var(--green)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.pair>*{min-width:0}.pair pre{font-size:12px}.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.frame{border:1px solid #9eacb7;padding:10px;border-radius:7px;margin:5px 0}.frame>.node,.frame>.pair,.frame>.nodes{margin-top:8px}.arrow{text-align:center;color:#667b8d;font-size:15px;line-height:1.5;padding:5px}.convert{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center}.bytes{display:flex;margin-top:8px}.bytes span{flex:1;border:1px solid #aab6bf;padding:10px 2px;text-align:center;font-size:12px}figcaption,.caption{color:#63717d;text-align:center;font-size:13px;margin-top:10px}button,select{font:inherit;border:1px solid #a8b5bf;background:#fff;color:inherit;border-radius:6px;padding:7px 10px;cursor:pointer}button[aria-pressed=true]{background:#e7f4f0;border-color:var(--green)}button:disabled{opacity:.4;cursor:default}select{display:block;width:100%}input[type=range]{width:100%;margin:15px 0;accent-color:#16848d}.mode{display:flex;gap:8px;flex-wrap:wrap}.matrix td,.matrix th{text-align:center;padding:9px 4px}.matrix .yes{color:var(--green);background:#e7f4f0}.matrix .no{color:var(--red);background:#fcecea}.matrix .picked{outline:3px solid var(--gold);outline-offset:-3px}.result{margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}aside{border-top:1px solid var(--line);font-size:13px;color:#63717d;margin-top:36px;padding-top:16px}@media(max-width:550px){body{padding:16px}figure{padding:10px}.node strong{font-size:12px}.node small{font-size:11px}.nodes{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{gap:6px}h1{font-size:22px}pre{font-size:12px}}@media print{nav,button,input,select{display:none}body{max-width:none;padding:0}figure,pre{break-inside:avoid}h1,h2{break-after:avoid}}.sim-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sim-head span{color:#64748b;font-size:13px}.interactive .pair button{width:100%}figure svg{max-width:580px;margin:auto;overflow:visible}figure svg text{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}button:focus-visible,input:focus-visible{outline:2px solid #4387ce;outline-offset:2px}.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:9px;align-items:start}.cols>*{min-width:0}.purple{background:#f1eafb!important;border-color:#9874cb!important}.chosen{border-width:2px!important}.node{margin:3px 0}.frame{height:100%}.redText{color:#b45353}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chips span{background:#eef2f5;border:1px solid #c9d2d9;padding:5px 8px;border-radius:4px;font-size:13px}.muted{color:#64748b}.bucket{display:grid;grid-template-columns:62px 20px 1fr;align-items:center;gap:6px;margin:4px 0}.formula{text-align:center;margin:24px 0;font-family:Cambria Math,serif;font-size:21px;display:flex;justify-content:center;align-items:center;gap:8px}.frac{display:inline-flex;flex-direction:column;align-items:center}.frac span:first-child{border-bottom:1px solid;padding:0 8px}.hat{position:relative}.hat:before{content:'^';position:absolute;left:40%;top:-.7em;font-size:.75em}.math{font-family:Cambria Math,serif;font-style:italic}.bar{height:9px;background:#edf1f4;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px}input[type=number]{width:100%;min-width:0;border:1px solid #a8b5bf;padding:7px;border-radius:4px;font:inherit}#decision label{display:block;margin:8px 0}#decision .mode label{margin:0}#decision .pair{margin:12px 0}button[aria-pressed=true]{background:#e7f4f0;border-color:#16848d}figure hr{border:0;border-top:1px solid #dce3e8;margin:16px 0}.candidate{padding:6px 0} @media(max-width:550px){.cols{gap:3px}.cols .frame{padding:4px}.cols .node{padding:5px 2px}.cols .node strong{font-size:10px}.cols .node small{font-size:10px}.formula{font-size:16px}}.callrow{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);gap:5px;align-items:center;margin:9px 0}.callrow>*{min-width:0}.callrow .frame{height:auto}.dashed{border-style:dashed}.big{font-size:28px}.event{display:grid;grid-template-columns:24px 3px minmax(0,1fr) 64px;gap:8px;align-items:center;padding:7px 0;font-size:13px}.eventline{width:3px;height:42px;border-radius:3px}.event small{display:block;color:#64748b;font-size:12px}.eventtag{text-align:right;font-size:11px}.mode{margin:10px 0}#visibility-view,#wal-view,#index-view,#focus-view{margin-top:10px}figure .frame{height:auto}figure label{font-size:14px}figure h3{margin:5px 0 14px} @media(max-width:550px){.callrow{grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr)}.event{grid-template-columns:20px 3px minmax(0,1fr) 53px;gap:5px}.eventtag{font-size:10px}.event small{font-size:11px}.event>div{overflow-wrap:anywhere}}figure svg{display:block;width:100%;max-width:580px;margin:8px auto;overflow:visible}.formula{font-family:Cambria Math,serif;overflow-wrap:anywhere;justify-content:center;flex-wrap:wrap}blockquote{border-left:3px solid #94a3b8;margin:16px 0;padding:8px 16px;background:#f5f7f9}sup a{font-size:11px}aside li{overflow-wrap:anywhere}figure svg{max-width:580px;margin:8px auto;display:block;width:100%;overflow:visible}figure svg text{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}.interactive input[type=range]{width:100%}.interactive .pair button{width:100%}</style></head><body><nav><a href="../../../index.html">返回知识库</a>　高级数据库 · 2026-12-16</nav><main><p><strong>Rollback（事务回滚）是一个完整的事务撤销过程，而 Undo（撤销）是实现这个过程的核心操作。</strong></p>
+<p>两者不是并列的恢复算法，而是整体任务与局部操作的关系。</p>
+<p>例如，一个事务执行了三条 UPDATE，现在需要回滚：</p>
+<ul><li><strong>Rollback</strong>：负责找到该事务的所有待撤销操作，按照正确顺序执行撤销，结束事务并释放锁。</li><li><strong>Undo</strong>：负责撤销某一项具体修改，例如恢复旧记录的 <code>xmax</code>，或者废弃新插入的记录版本。</li></ul>
+<p>此外，ARIES 在数据库崩溃恢复时也有一个称为 Undo 的阶段，它负责撤销所有未完成事务的修改，而不仅仅是一个事务。</p>
+<h1>一、Rollback 与 Undo 的层次关系</h1>
+<p>在 HuaDB 中，实际上存在四个与撤销相关的函数，它们的职责不同。</p>
+<figure><svg viewBox="0 0 350 340" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="160" height="59" rx="4" stroke="#4387ce" fill="#4387ce" fill-opacity="0.08" stroke-width="1"/><text x="85" y="23" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">正常事务回滚</text><text x="85" y="52" font-size="10" fill="#4387ce" text-anchor="middle">SQL: ROLLBACK</text><rect x="185" y="5" width="160" height="59" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="265" y="23" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">崩溃恢复</text><text x="265" y="52" font-size="10" fill="#9874cb" text-anchor="middle">ARIES Undo 阶段</text><path d="M85 64 V83 M265 64 V83" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="83" width="160" height="52" rx="4" stroke="#4387ce" fill="#4387ce" fill-opacity="0.08" stroke-width="1"/><text x="85" y="101" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">DatabaseEngine</text><text x="85" y="123" font-size="10" fill="#4387ce" text-anchor="middle">Rollback(connection)</text><rect x="185" y="83" width="160" height="52" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="265" y="101" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">LogManager</text><text x="265" y="123" font-size="10" fill="#9874cb" text-anchor="middle">Undo()</text><path d="M85 135 V152 H175 M265 135 V152 H175 V169" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="65" y="169" width="220" height="52" rx="4" stroke="#d97706" fill="#d97706" fill-opacity="0.08" stroke-width="1"/><text x="175" y="187" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">LogManager::Rollback(xid)</text><text x="175" y="209" font-size="10" fill="#d97706" text-anchor="middle">沿 prevLSN 遍历事务日志链</text><path d="M175 221 V237" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="65" y="237" width="220" height="40" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="175" y="255" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">LogRecord::Undo()</text><text x="175" y="265" font-size="10" fill="#16848d" text-anchor="middle">撤销单条日志对应的修改</text><path d="M175 277 V289 H85 V302 M175 289 H265 V302" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="302" width="160" height="32" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="85" y="322" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">InsertLog::Undo()</text><rect x="185" y="302" width="160" height="32" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="265" y="322" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">DeleteLog::Undo()</text></svg></figure>
+<div class="tablewrap"><table><thead><tr><th>函数</th><th>职责</th></tr></thead><tbody><tr><td><code>DatabaseEngine::Rollback()</code></td><td>组织整个事务回滚过程</td></tr><tr><td><code>LogManager::Undo()</code></td><td>找到崩溃时未完成的事务，并逐个回滚</td></tr><tr><td><code>LogManager::Rollback(xid)</code></td><td>根据事务日志链撤销指定事务</td></tr><tr><td><code>LogRecord::Undo()</code></td><td>实现单条日志的逆操作</td></tr><tr><td><code>TransactionManager::Rollback(xid)</code></td><td>释放锁，清除事务运行状态</td></tr></tbody></table></div>
+<p>其中最重要的是：<strong>正常事务回滚与崩溃恢复共享了底层的数据撤销机制。</strong></p>
+<h1>二、正常运行期间，ROLLBACK 是怎么执行的？</h1>
+<p>假设客户端执行：</p>
+<pre data-language="sql"><code>BEGIN;
+
+UPDATE account
+SET balance = 400
+WHERE id = 101;
+
+UPDATE account
+SET balance = 600
+WHERE id = 102;
+
+ROLLBACK;</code></pre>
+<p>初始账户余额为：</p>
+<div class="tablewrap"><table><thead><tr><th style="text-align:right">id</th><th style="text-align:right">初始余额</th><th style="text-align:right">修改后余额</th></tr></thead><tbody><tr><td style="text-align:right">101</td><td style="text-align:right">500</td><td style="text-align:right">400</td></tr><tr><td style="text-align:right">102</td><td style="text-align:right">300</td><td style="text-align:right">600</td></tr></tbody></table></div>
+<h2>2.1 DatabaseEngine 组织回滚</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L483-L492" target="_blank" rel="noopener">源码：database_engine.cpp · L483–492</a></p>
+<pre data-language="cpp"><code>void DatabaseEngine::Rollback(
+    const Connection &amp;connection
+) {
+    if (!InTransaction(connection)) {
+        throw DbException(
+            &quot;There is no transaction in process&quot;
+        );
+    } else {
+        log_manager_-&gt;Rollback(xids_[&amp;connection]);
+
+        log_manager_-&gt;AppendRollbackLog(
+            xids_[&amp;connection]
+        );
+
+        transaction_manager_-&gt;Rollback(
+            xids_[&amp;connection]
+        );
+
+        xids_.erase(&amp;connection);
+    }
+}</code></pre>
+<p>整个函数只有四项核心工作。</p>
+<figure><div class="node purple"><strong>LogManager::Rollback(xid)</strong><small>撤销事务产生的数据修改</small></div><div class="arrow">↓</div><div class="node purple"><strong>AppendRollbackLog(xid)</strong><small>记录并持久化事务回滚结束标记</small></div><div class="arrow">↓</div><div class="node gold"><strong>TransactionManager::Rollback(xid)</strong><small>释放锁、删除事务快照和命令编号</small></div><div class="arrow">↓</div><div class="node blue"><strong>xids_.erase(&amp;connection)</strong><small>解除客户端连接与事务的关联</small></div></figure>
+<p>这里有一个重要的执行顺序：<strong>先撤销数据，再释放锁。</strong></p>
+<p>否则，其他事务可能在当前事务尚未完成回滚时，就获得相关记录的修改权限。</p>
+<h1>三、LogManager::Rollback() 怎么知道撤销哪些记录？</h1>
+<p>依靠两个数据结构：</p>
+<div class="tablewrap"><table><thead><tr><th>数据结构</th><th>作用</th></tr></thead><tbody><tr><td>ATT</td><td>保存每个活跃事务的最后一条日志位置</td></tr><tr><td>prevLSN</td><td>将同一事务的日志连接起来</td></tr></tbody></table></div>
+<p>假设日志文件中存在以下日志，T2 是另外一个已经提交的事务。</p>
+<div class="tablewrap"><table><thead><tr><th style="text-align:right">LSN</th><th>事务</th><th>操作</th><th style="text-align:right">prevLSN</th></tr></thead><tbody><tr><td style="text-align:right">10</td><td>T1</td><td>BEGIN</td><td style="text-align:right">—</td></tr><tr><td style="text-align:right">20</td><td>T1</td><td>DELETE A</td><td style="text-align:right">10</td></tr><tr><td style="text-align:right">30</td><td>T1</td><td>INSERT B</td><td style="text-align:right">20</td></tr><tr><td style="text-align:right">40</td><td>T2</td><td>BEGIN</td><td style="text-align:right">—</td></tr><tr><td style="text-align:right">50</td><td>T2</td><td>INSERT X</td><td style="text-align:right">40</td></tr><tr><td style="text-align:right">60</td><td>T2</td><td>COMMIT</td><td style="text-align:right">50</td></tr><tr><td style="text-align:right">70</td><td>T1</td><td>DELETE C</td><td style="text-align:right">30</td></tr><tr><td style="text-align:right">80</td><td>T1</td><td>INSERT D</td><td style="text-align:right">70</td></tr></tbody></table></div>
+<p>此时 ATT 中保存：</p>
+<pre data-language="text"><code>ATT
+┌─────────────┬──────────┐
+│ Transaction │ LastLSN  │
+├─────────────┼──────────┤
+│ T1          │ 80       │
+└─────────────┴──────────┘</code></pre>
+<p>Rollback(T1) 不需要从头扫描整个日志文件，只需要从 LSN80 开始，沿 prevLSN 逆向遍历。</p>
+<figure><svg viewBox="0 0 350 234" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="340" height="36" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="175" y="28" font-size="12" fill="currentColor" text-anchor="middle">ATT：T1 → LastLSN 80</text><rect x="5" y="75" width="77" height="48" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="43.5" y="92" font-size="11" fill="#9874cb" text-anchor="middle">LSN 10</text><text x="43.5" y="111" font-size="10" fill="currentColor" text-anchor="middle">BEGIN</text><rect x="91" y="75" width="77" height="48" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="129.5" y="92" font-size="11" fill="#9874cb" text-anchor="middle">LSN 20</text><text x="129.5" y="111" font-size="10" fill="currentColor" text-anchor="middle">DEL A</text><rect x="177" y="75" width="77" height="48" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="215.5" y="92" font-size="11" fill="#9874cb" text-anchor="middle">LSN 30</text><text x="215.5" y="111" font-size="10" fill="currentColor" text-anchor="middle">INS B</text><rect x="263" y="75" width="77" height="48" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="301.5" y="92" font-size="11" fill="#16848d" text-anchor="middle">LSN 40</text><text x="301.5" y="111" font-size="10" fill="currentColor" text-anchor="middle">BEGIN</text><rect x="5" y="153" width="77" height="48" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="43.5" y="170" font-size="11" fill="#16848d" text-anchor="middle">LSN 50</text><text x="43.5" y="189" font-size="10" fill="currentColor" text-anchor="middle">INS X</text><rect x="91" y="153" width="77" height="48" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="129.5" y="170" font-size="11" fill="#16848d" text-anchor="middle">LSN 60</text><text x="129.5" y="189" font-size="10" fill="currentColor" text-anchor="middle">COMMIT</text><rect x="177" y="153" width="77" height="48" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="215.5" y="170" font-size="11" fill="#9874cb" text-anchor="middle">LSN 70</text><text x="215.5" y="189" font-size="10" fill="currentColor" text-anchor="middle">DEL C</text><rect x="263" y="153" width="77" height="48" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="301.5" y="170" font-size="11" fill="#9874cb" text-anchor="middle">LSN 80</text><text x="301.5" y="189" font-size="10" fill="currentColor" text-anchor="middle">INS D</text><path d="M301 41 V56 H347 V177 H340 M263 177 H254 m5 -4 l-5 4 l5 4 M215.5 153 V123 m-4 5 l4 -5 l4 5 M177 99 H168 m5 -4 l-5 4 l5 4 M91 99 H82 m5 -4 l-5 4 l5 4" stroke="#9874cb" stroke-width="2" fill="none"/><text x="175" y="223" font-size="11" fill="#9874cb" text-anchor="middle">80 → 70 → 30 → 20 → 10</text></svg><figcaption>绿色表示 T2 的日志，紫色表示 T1 的日志。回滚 T1 时直接跳过其他事务的日志。</figcaption></figure>
+<h2>对应的核心代码</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_manager.cpp#L173-L208" target="_blank" rel="noopener">源码：log_manager.cpp · L173–208</a></p>
+<pre data-language="cpp"><code>void LogManager::Rollback(xid_t xid) {
+
+    auto att_it = att_.find(xid);
+
+    lsn_t current_lsn = att_it-&gt;second;
+
+    while (current_lsn != NULL_LSN) {
+
+        // 从磁盘或日志缓冲区获取当前日志
+
+        const lsn_t prev_lsn =
+            log_record-&gt;GetPrevLSN();
+
+        log_record-&gt;Undo(
+            *buffer_pool_,
+            *catalog_,
+            *this,
+            prev_lsn
+        );
+
+        current_lsn = prev_lsn;
+    }
+
+    if (buffer_pool_) {
+        buffer_pool_-&gt;Flush(true);
+    }
+}</code></pre>
+<p>省略了异常处理和日志反序列化代码。</p>
+<p>特别关注三个操作：</p>
+<pre data-language="cpp"><code>current_lsn = att_it-&gt;second;</code></pre>
+<p>找到需要撤销的最后一项操作。</p>
+<pre data-language="cpp"><code>log_record-&gt;Undo(...);</code></pre>
+<p>执行当前操作对应的逆操作。</p>
+<pre data-language="cpp"><code>current_lsn = prev_lsn;</code></pre>
+<p>移动到上一项待撤销操作。</p>
+<p>这就是整个事务回滚算法的核心循环。</p>
+<h1>四、完整可视化：Rollback 如何调用 Undo？</h1>
+<p>继续使用两个账户的例子，假设：</p>
+<ul><li>账户101：旧版本 A=500，新版本 B=400。</li><li>账户102：旧版本 C=300，新版本 D=600。</li></ul>
+<figure class="interactive"><div class="sim-head"><strong id="rb-title">释放锁并结束事务</strong><span id="rb-count">9/9</span></div><div id="rb-view" aria-live="polite"></div><label class="sr" for="rb-slider">步骤</label><input id="rb-slider" type="range" min="0" max="8" value="8" step="1"><div class="pair"><button id="rb-prev">上一步</button><button id="rb-next">下一步</button></div><figcaption>依据 HuaDB 源码构造的教学轨迹，假设正常的版本更新且无其他冲突。ATT 中的 LastLSN 与回滚循环的 currentLSN 是不同变量。</figcaption></figure>
+<p>最终，对于之后开启的新事务，两个账户恢复为500和300。</p>
+<p>但是 B、D 不一定从页面中物理消失，只是被标记为不可见的废弃版本。</p>
+<h1>五、为什么需要写 ROLLBACK 日志？</h1>
+<p>假设数据库已经完成 T1 的数据撤销，但是没有记录 T1 已经回滚的事实。</p>
+<p>此时再次发生崩溃，恢复算法扫描日志，仍然可能认为 T1 是未完成事务。</p>
+<p>因此需要一个持久化的事务结束标记。</p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_manager.cpp#L129-L143" target="_blank" rel="noopener">源码：LogManager::AppendRollbackLog() · L129–143</a></p>
+<pre data-language="cpp"><code>auto log = std::make_shared&lt;RollbackLog&gt;(
+    NULL_LSN,
+    xid,
+    att_.at(xid)
+);
+
+// 分配 LSN 并加入日志缓冲区
+
+Flush(lsn);
+
+att_.erase(xid);</code></pre>
+<p>这里需要区分两种日志。</p>
+<div class="tablewrap"><table><thead><tr><th>日志</th><th>含义</th></tr></thead><tbody><tr><td>ROLLBACK 结束日志</td><td>表示整个事务已经回滚完成</td></tr><tr><td>CLR 补偿日志</td><td>描述某一项撤销操作及后续撤销位置</td></tr></tbody></table></div>
+<p><strong>ROLLBACK 日志不能完全替代 CLR。</strong></p>
+<p>HuaDB 当前采用的是：</p>
+<pre data-language="text"><code>执行所有逆操作
+    ↓
+刷出撤销后的页面
+    ↓
+持久化 ROLLBACK 结束日志</code></pre>
+<p>标准 ARIES 则会为撤销操作生成 CLR，利用 WAL 约束及 UndoNextLSN 支持可重复恢复，并不要求事务结束前将所有撤销后的数据页强制刷盘。</p>
+<h1>六、TransactionManager::Rollback() 负责什么？</h1>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/transaction/transaction_manager.cpp#L50-L60" target="_blank" rel="noopener">源码：transaction_manager.cpp · L50–60</a></p>
+<pre data-language="cpp"><code>void TransactionManager::Rollback(xid_t xid) {
+
+    // 检查事务是否存在
+
+    ReleaseLocks(xid);
+
+    xid2cid_.erase(xid);
+
+    xid2active_set_.erase(xid);
+}</code></pre>
+<p>注意这个函数根本没有读取 WAL，也没有修改数据页面。</p>
+<p>它仅负责事务生命周期管理：</p>
+<div class="tablewrap"><table><thead><tr><th>操作</th><th>作用</th></tr></thead><tbody><tr><td><code>ReleaseLocks(xid)</code></td><td>释放事务持有的表锁和记录锁</td></tr><tr><td><code>xid2cid_.erase(xid)</code></td><td>删除事务的命令编号及活跃状态</td></tr><tr><td><code>xid2active_set_.erase(xid)</code></td><td>删除事务开始时保存的快照</td></tr></tbody></table></div>
+<p>因此 LogManager 与 TransactionManager 都有 Rollback 函数，但职责完全不同。</p>
+<p>前者负责<strong>数据状态回滚</strong>，后者负责<strong>事务运行状态清理</strong>。</p>
+<h1>七、如果是数据库崩溃，Rollback 如何被调用？</h1>
+<p>正常事务回滚是客户端主动发起的，数据库崩溃恢复则由 LogManager 主动发起。</p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_manager.cpp#L404-L414" target="_blank" rel="noopener">源码：LogManager::Undo() · L404–414</a></p>
+<pre data-language="cpp"><code>void LogManager::Undo() {
+
+    std::vector&lt;std::pair&lt;xid_t, lsn_t&gt;&gt;
+        losers(att_.begin(), att_.end());
+
+    std::sort(
+        losers.begin(),
+        losers.end(),
+        [](const auto &amp;lhs, const auto &amp;rhs) {
+            return lhs.second &gt; rhs.second;
+        }
+    );
+
+    for (const auto &amp;[xid, _] : losers) {
+
+        if (att_.find(xid) == att_.end()) {
+            continue;
+        }
+
+        Rollback(xid);
+
+        AppendRollbackLog(xid);
+    }
+}</code></pre>
+<p>假设 Analysis 重建的 ATT 为：</p>
+<div class="tablewrap"><table><thead><tr><th>XID</th><th style="text-align:right">LastLSN</th></tr></thead><tbody><tr><td>T1</td><td style="text-align:right">80</td></tr><tr><td>T3</td><td style="text-align:right">150</td></tr><tr><td>T5</td><td style="text-align:right">120</td></tr></tbody></table></div>
+<p>HuaDB 会先按照各事务最后一条日志的 LSN 降序排列，然后逐个执行整个事务的 Rollback。</p>
+<figure><svg viewBox="0 0 340 296" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="65" y="5" width="210" height="32" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="170" y="25" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">LogManager::Undo()</text><path d="M170 37 V53" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="53" width="330" height="49" rx="4" stroke="#94a3b8" fill="#94a3b8" fill-opacity="0.08" stroke-width="1"/><rect x="13" y="62" width="100" height="31" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="63" y="81" font-size="11" fill="currentColor" text-anchor="middle">T3 · 150</text><rect x="121" y="62" width="100" height="31" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="171" y="81" font-size="11" fill="currentColor" text-anchor="middle">T5 · 120</text><rect x="229" y="62" width="100" height="31" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="279" y="81" font-size="11" fill="currentColor" text-anchor="middle">T1 · 80</text><path d="M170 102 V117" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="35" y="117" width="270" height="43" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="170" y="135" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Rollback(T3)</text><text x="170" y="148" font-size="10" fill="#16848d" text-anchor="middle">沿事务日志链完整撤销 → 结束日志</text><path d="M170 160 V175" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="35" y="175" width="270" height="43" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="170" y="193" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Rollback(T5)</text><text x="170" y="206" font-size="10" fill="#16848d" text-anchor="middle">沿事务日志链完整撤销 → 结束日志</text><path d="M170 218 V233" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="35" y="233" width="270" height="43" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="170" y="251" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Rollback(T1)</text><text x="170" y="264" font-size="10" fill="#16848d" text-anchor="middle">沿事务日志链完整撤销 → 结束日志</text></svg></figure>
+<p>这里还有一个与标准 ARIES 的重要区别。</p>
+<h2>HuaDB 与标准 ARIES 的 Undo 调度</h2>
+<p>假设有两条未完成的事务日志链：</p>
+<pre data-language="text"><code>T1: 10 ← 30 ← 80
+T2: 20 ← 50 ← 90</code></pre>
+<figure><h3>两种 Undo 调度方式对比</h3><div class="mode" id="alg"><button data-v="hua" aria-pressed="true">HuaDB</button><button data-v="aries" aria-pressed="false">标准 ARIES</button></div><div id="schedule-view" aria-live="polite"></div><label class="sr" for="schedule-slider">步骤</label><input type="range" id="schedule-slider" min="0" max="6" step="1" value="0"><div class="pair"><button id="schedule-prev" disabled>上一步</button><button id="schedule-next">下一步</button></div><figcaption>为突出调度顺序，图中包含 BEGIN 等遍历节点，忽略 CLR 和事务结束日志。</figcaption></figure>
+<p>标准 ARIES 的 Undo 通常通过一个全局待撤销集合 <code>ToUndo</code> 选择最大的 LSN，而 HuaDB 实现的是简化的按事务整体回滚机制。</p>
+<h1>八、什么时候会触发 Rollback？</h1>
+<div class="tablewrap"><table><thead><tr><th>触发场景</th><th>调用者</th><th>回滚范围</th></tr></thead><tbody><tr><td>用户执行 ROLLBACK</td><td>DatabaseEngine</td><td>当前事务</td></tr><tr><td>隐式事务执行异常</td><td>DatabaseEngine 异常处理</td><td>当前隐式事务</td></tr><tr><td>客户端断开连接</td><td>Connection / client_handler</td><td>尚未结束的事务</td></tr><tr><td>死锁牺牲者撤销</td><td>并发控制模块</td><td>被选中的事务</td></tr><tr><td>数据库异常重启</td><td>LogManager::Undo()</td><td>所有失败事务</td></tr><tr><td>ROLLBACK TO SAVEPOINT</td><td>保存点管理机制</td><td>保存点后的修改</td></tr></tbody></table></div>
+<p>其中死锁牺牲者自动撤销、SAVEPOINT 部分回滚属于通用数据库机制，当前 HuaDB 集成分支未发现对应的完整实现。显式事务发生普通 SQL 异常时，也不一定会自动回滚整个事务。</p>
+<h1>九、最终总结</h1>
+<figure><svg viewBox="0 0 340 222" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="330" height="212" rx="4" stroke="#94a3b8" fill="#94a3b8" fill-opacity="0.035" stroke-width="1"/><text x="170" y="24" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">事务完整回滚</text><rect x="15" y="37" width="310" height="115" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.06" stroke-width="1"/><text x="170" y="56" font-size="12" fill="#9874cb" text-anchor="middle">LogManager::Rollback()</text><rect x="23" y="72" width="94" height="42" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="70" y="89" font-size="11" fill="currentColor" text-anchor="middle">Undo #1</text><text x="70" y="104" font-size="10" fill="#16848d" text-anchor="middle">撤销单项修改</text><rect x="123" y="72" width="94" height="42" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="170" y="89" font-size="11" fill="currentColor" text-anchor="middle">Undo #2</text><text x="170" y="104" font-size="10" fill="#16848d" text-anchor="middle">撤销单项修改</text><rect x="223" y="72" width="94" height="42" rx="4" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="270" y="89" font-size="11" fill="currentColor" text-anchor="middle">Undo #3</text><text x="270" y="104" font-size="10" fill="#16848d" text-anchor="middle">撤销单项修改</text><text x="170" y="138" font-size="10" fill="#9874cb" text-anchor="middle">沿事务日志链逆序执行</text><rect x="15" y="161" width="310" height="21" rx="4" stroke="#9874cb" fill="#9874cb" fill-opacity="0.08" stroke-width="1"/><text x="170" y="175" font-size="10.5" fill="currentColor" text-anchor="middle">记录事务回滚结束</text><rect x="15" y="190" width="310" height="20" rx="4" stroke="#d97706" fill="#d97706" fill-opacity="0.08" stroke-width="1"/><text x="170" y="204" font-size="10.5" fill="currentColor" text-anchor="middle">释放锁、清除事务状态</text></svg></figure>
+<div class="tablewrap"><table><thead><tr><th>概念</th><th>核心问题</th></tr></thead><tbody><tr><td>Rollback</td><td>如何让一个事务整体失效？</td></tr><tr><td>Undo 阶段</td><td>哪些失败事务的修改需要撤销？</td></tr><tr><td>prevLSN</td><td>下一项需要撤销的操作在哪里？</td></tr><tr><td>LogRecord::Undo</td><td>怎样撤销一项具体修改？</td></tr><tr><td>MVCC</td><td>怎样通过版本状态表达修改已被撤销？</td></tr><tr><td>CLR</td><td>怎样记录撤销进度，避免恢复时重复撤销？</td></tr></tbody></table></div>
+<p>可以把 Rollback 理解为事务级的控制算法，把单条日志的 Undo 理解为数据级的逆操作，而 ARIES 的 Undo 阶段则是恢复级的撤销调度算法。</p>
+<p>本次已重新核对 HuaDB <code>course-final</code> 中三个管理模块的实际回滚代码。上述演示为源码推导，未运行数据库验证；尤其需要注意 HuaDB 没有实现标准 CLR 机制，其恢复算法不能完全等同于标准 ARIES。</p></main><aside>归档说明（非原回复正文）：正文、标题、表格、代码及源码链接按原回复手工迁移；图解使用内联 SVG 和 HTML/CSS 重建。两个交互保留滑块、前后步进及调度方式切换，初始状态为原回复当前观看进度：回滚 9/9；HuaDB 调度、位置 0。已检查示例最终记录状态及两种调度计算结果；未进行独立逐字自动比对、浏览器实测或像素级比对。</aside><script>const states=[{"t":"收到 ROLLBACK","lsn":80,"desc":"DatabaseEngine 根据 Connection 找到 XID=T1，调用 LogManager::Rollback(T1)。"},{"t":"Undo INSERT D","lsn":80,"desc":"调用 InsertLog::Undo()，将 D 标记为 deleted=true。随后根据 prevLSN 移动至70。"},{"t":"Undo DELETE C","lsn":70,"desc":"调用 DeleteLog::Undo()，将 C.xmax 恢复为 NULL。账户102的数据修改已经撤销。"},{"t":"Undo INSERT B","lsn":30,"desc":"沿 prevLSN 跳过 T2 的日志，将 B 标记为 deleted=true。"},{"t":"Undo DELETE A","lsn":20,"desc":"将 A.xmax 恢复为 NULL。账户101的数据修改已经撤销。"},{"t":"到达 BEGIN","lsn":10,"desc":"BEGIN 没有对应的用户数据修改。prevLSN 为 NULL，退出回滚循环。"},{"t":"刷出撤销后的页面","lsn":null,"desc":"当前 HuaDB 不使用 CLR，而是在 LogManager::Rollback() 结束前调用 BufferPool::Flush(true)。"},{"t":"记录 ROLLBACK","lsn":90,"desc":"AppendRollbackLog() 写出回滚结束日志，并从 ATT 中删除 T1。90 为示例 LSN。"},{"t":"释放锁并结束事务","lsn":null,"desc":"TransactionManager 释放 T1 的锁，删除事务快照及 CID；DatabaseEngine 删除连接到 T1 的映射。"}];
+function records(s){return [{n:"A",x:5,y:161,v:500,min:"T0",max:s>=4?"NULL":"T1",dead:false,restored:s>=4},{n:"B",x:175,y:161,v:400,min:"T1",max:"NULL",dead:s>=3,restored:false},{n:"C",x:5,y:249,v:300,min:"T0",max:s>=2?"NULL":"T1",dead:false,restored:s>=2},{n:"D",x:175,y:249,v:600,min:"T1",max:"NULL",dead:s>=1,restored:false}]}
+function sequence(alg){const chains=[{t:"T1",a:[10,30,80]},{t:"T2",a:[20,50,90]}];if(alg==="hua")return chains.slice().sort((a,b)=>b.a.at(-1)-a.a.at(-1)).flatMap(r=>r.a.slice().reverse().map(n=>({t:r.t,n})));return chains.flatMap(r=>r.a.map(n=>({t:r.t,n}))).sort((a,b)=>b.n-a.n)}
+const e=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+const $=id=>document.getElementById(id);
+const gray="#94a3b8",blue="#4387ce",green="#16848d",amber="#d97706",purple="#9874cb",slate="#64748b";
+const rect=(x,y,w,h,c=gray,op=.08,sw=1,dash="")=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" stroke="'+c+'" fill="'+c+'" fill-opacity="'+op+'" stroke-width="'+sw+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>';
+const tx=(x,y,s,size=11,c="currentColor",bold=false,strike=false,anchor="middle")=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" text-anchor="'+anchor+'"'+(bold?' font-weight="bold"':'')+(strike?' text-decoration="line-through"':'')+'>'+e(s)+'</text>';
+const path=(v,c=gray,w=1)=>'<path d="'+v+'" stroke="'+c+'" stroke-width="'+w+'" fill="none"/>';
+const svg=(h,s)=>'<svg viewBox="0 0 340 '+h+'" role="img">'+s+'</svg>';
+let s=8;
+function rb(){const st=states[s];let v=rect(5,5,330,46,purple)+tx(170,22,"ATT · 活跃事务表")+tx(170,39,s<7?"T1 → LastLSN 80":"T1 已移除",12,purple)+tx(5,69,"事务日志链",11,"currentColor",false,false,"start");
+v+=[{l:80,t:"INS D"},{l:70,t:"DEL C"},{l:30,t:"INS B"},{l:20,t:"DEL A"},{l:10,t:"BEGIN"}].map((n,i)=>rect(5+i*67,78,62,42,st.lsn===n.l?amber:s>i?green:gray,.1,st.lsn===n.l?2.5:1)+tx(36+i*67,94,n.l)+tx(36+i*67,111,n.t,10,"currentColor",false,s>i)).join("");
+v+=tx(170,138,s>=7?"ROLLBACK 日志已写出":"currentLSN = "+(st.lsn===null?"NULL":st.lsn),11,s>=7?green:purple);
+v+=records(s).map(n=>rect(n.x,n.y,160,80,n.dead?gray:n.restored?green:amber,.08,1,n.dead?"4 3":"")+tx(n.x+80,n.y+15,"版本 "+n.n+" · id="+(n.y===161?101:102),10)+tx(n.x+80,n.y+41,n.v,22,n.dead?gray:n.restored?green:"currentColor",true,n.dead)+tx(n.x+80,n.y+56,"xmin="+n.min,10)+tx(n.x+80,n.y+71,n.dead?"deleted=true":"xmax="+n.max,10,n.dead?gray:"currentColor")).join("");
+v+=tx(170,346,s===8?"T1 的锁已全部释放":"T1 仍持有事务锁",11,s===8?green:amber);
+$("rb-title").textContent=st.t;$("rb-count").textContent=(s+1)+"/9";$("rb-view").innerHTML=svg(350,v)+"<p>"+e(st.desc)+"</p>";$("rb-slider").value=s;$("rb-prev").disabled=s===0;$("rb-next").disabled=s===8;}
+$("rb-slider").addEventListener("input",ev=>{s=Number(ev.target.value);rb()});$("rb-prev").addEventListener("click",()=>{s=Math.max(0,s-1);rb()});$("rb-next").addEventListener("click",()=>{s=Math.min(8,s+1);rb()});rb();
+let alg="hua",pos=0;
+function drawSchedule(){const seq=sequence(alg);let v=[{t:"T1",a:[10,30,80],y:20,c:blue},{t:"T2",a:[20,50,90],y:91,c:purple}].map(r=>tx(8,r.y+23,r.t,12,r.c,true,false,"start")+r.a.map((n,i)=>rect(50+i*98,r.y,84,43,seq[pos]?.n===n?amber:r.c,.08,seq[pos]?.n===n?2.5:1)+tx(92+i*98,r.y+26,n,15,seq.slice(0,pos).some(v=>v.n===n)?gray:r.c,false,seq.slice(0,pos).some(v=>v.n===n))+(i<2?path("M"+(148+i*98)+" "+(r.y+21)+" H"+(134+i*98)+" m5 -4 l-5 4 l5 4"):"")).join("")).join("");
+v+=tx(5,159,"撤销顺序",11,"currentColor",false,false,"start")+seq.map((n,i)=>rect(5+i*56,171,51,31,i===pos?amber:i<pos?green:gray,.1)+tx(30.5+i*56,191,n.n,12,"currentColor",false,i<pos)).join("");
+$("schedule-view").innerHTML=svg(213,v)+"<p><strong>"+(alg==="hua"?"按事务整体撤销":"按全局最大待撤销 LSN 调度")+"</strong></p><p>"+(alg==="hua"?"T2 的整个日志链撤销完毕后，才开始撤销 T1。":"每次从所有失败事务的待撤销日志中选择最大的 LSN，因此不同事务的 Undo 可以交替进行。")+"</p>";$("alg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===alg));$("schedule-slider").value=pos;$("schedule-prev").disabled=pos===0;$("schedule-next").disabled=pos===6;}
+$("alg").querySelectorAll("button").forEach(x=>x.addEventListener("click",()=>{alg=x.dataset.v;pos=0;drawSchedule()}));$("schedule-slider").addEventListener("input",ev=>{pos=Number(ev.target.value);drawSchedule()});$("schedule-prev").addEventListener("click",()=>{pos=Math.max(0,pos-1);drawSchedule()});$("schedule-next").addEventListener("click",()=>{pos=Math.min(6,pos+1);drawSchedule()});drawSchedule();
+</script></body></html>
