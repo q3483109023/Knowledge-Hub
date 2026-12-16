@@ -504,5 +504,22 @@
     "summary": "区分事务回滚、日志逆操作和恢复阶段的撤销调度，追踪 HuaDB 的实际调用路径，包含两个交互演示。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-rollback-undo.html"
+  },
+  {
+    "id": "2026-12-16-huadb-rollback-aries-locks",
+    "title": "HuaDB 回滚与恢复中的加锁：Rollback、ARIES Undo 与 Latch",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Rollback",
+      "ARIES",
+      "Undo",
+      "Lock",
+      "Latch",
+      "MVCC"
+    ],
+    "summary": "区分正常事务回滚保留原有锁与启动时独占恢复，并追踪共享 Undo 实现和内部闩锁，保留五步交互。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-rollback-aries-locks.html"
   }
 ]
