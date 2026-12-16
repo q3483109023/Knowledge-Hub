@@ -401,5 +401,22 @@
     "summary": "解释传统取模扩容的数据迁移问题、一致性哈希环、增删分片及虚拟节点，保留四个交互演示。",
     "date": "2026-12-15",
     "path": "pages/computer-science/advanced-database/2026-12-15-consistent-hashing.html"
+  },
+  {
+    "id": "2026-12-16-huadb-runtime-source-code",
+    "title": "HuaDB 源码：从客户端、物理执行器到事务并发控制",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "源码分析",
+      "事务并发",
+      "物理执行器",
+      "火山模型",
+      "MVCC",
+      "封锁调度器"
+    ],
+    "summary": "基于 course-final 固定提交追踪客户端、SQL 处理、执行器上下文、锁管理、MVCC、页面访问与事务提交，保留源码及交互对照。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-runtime-source-code.html"
   }
 ]

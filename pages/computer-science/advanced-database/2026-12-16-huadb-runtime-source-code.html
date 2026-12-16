@@ -1,0 +1,1312 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 源码：从客户端、物理执行器到事务并发控制</title><style>:root{color-scheme:light;--fg:#202b35;--line:#c9d2d9;--blue:#4387ce;--green:#16848d;--gold:#b67f27;--red:#b45353}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:24px 30px 65px;font:16px/1.8 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--fg);background:#fff}nav{border-bottom:1px solid var(--line);padding-bottom:14px;color:#64748b}a{color:#245f9a;overflow-wrap:anywhere}h1{font-size:25px;margin:42px 0 18px;line-height:1.45}h2{font-size:20px;margin:28px 0 12px}h3{font-size:18px}p{margin:12px 0}code{font-family:Consolas,monospace;font-size:.9em;background:#eff3f6;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{background:#f4f6f8;border:1px solid #dce3e8;padding:17px;border-radius:8px;overflow:auto;font:14px/1.6 Consolas,monospace;white-space:pre;tab-size:4}pre code{background:none;padding:0;overflow-wrap:normal}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce3e8;padding:9px;text-align:left;vertical-align:top}th{background:#f1f5f7}.tablewrap{overflow-x:auto;margin:15px 0}figure{margin:20px auto;padding:16px;border:1px solid var(--line);border-radius:9px;max-width:650px;background:#fbfcfd}figure svg{display:block;width:100%;height:auto}.node{text-align:center;border:1px solid #9eacb7;background:#f2f5f7;border-radius:6px;padding:9px 6px;line-height:1.45;overflow-wrap:anywhere}.node strong{font-size:14px}.node small{display:block;font-size:12px;margin-top:4px}.blue{background:#edf4fc!important;border-color:var(--blue)!important}.green{background:#e7f4f0!important;border-color:var(--green)!important}.gold{background:#fcf3e4!important;border-color:var(--gold)!important}.red{background:#fcecea!important;border-color:var(--red)!important}.blueText{color:var(--blue)}.greenText{color:var(--green)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.pair>*{min-width:0}.pair pre{font-size:12px}.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.frame{border:1px solid #9eacb7;padding:10px;border-radius:7px;margin:5px 0}.frame>.node,.frame>.pair,.frame>.nodes{margin-top:8px}.arrow{text-align:center;color:#667b8d;font-size:15px;line-height:1.5;padding:5px}.convert{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center}.bytes{display:flex;margin-top:8px}.bytes span{flex:1;border:1px solid #aab6bf;padding:10px 2px;text-align:center;font-size:12px}figcaption,.caption{color:#63717d;text-align:center;font-size:13px;margin-top:10px}button,select{font:inherit;border:1px solid #a8b5bf;background:#fff;color:inherit;border-radius:6px;padding:7px 10px;cursor:pointer}button[aria-pressed=true]{background:#e7f4f0;border-color:var(--green)}button:disabled{opacity:.4;cursor:default}select{display:block;width:100%}input[type=range]{width:100%;margin:15px 0;accent-color:#16848d}.mode{display:flex;gap:8px;flex-wrap:wrap}.matrix td,.matrix th{text-align:center;padding:9px 4px}.matrix .yes{color:var(--green);background:#e7f4f0}.matrix .no{color:var(--red);background:#fcecea}.matrix .picked{outline:3px solid var(--gold);outline-offset:-3px}.result{margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}aside{border-top:1px solid var(--line);font-size:13px;color:#63717d;margin-top:36px;padding-top:16px}@media(max-width:550px){body{padding:16px}figure{padding:10px}.node strong{font-size:12px}.node small{font-size:11px}.nodes{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{gap:6px}h1{font-size:22px}pre{font-size:12px}}@media print{nav,button,input,select{display:none}body{max-width:none;padding:0}figure,pre{break-inside:avoid}h1,h2{break-after:avoid}}</style></head><body><nav><a href="../../../index.html">返回知识库</a>　高级数据库 · 2026-12-16</nav><main><h1>一、HuaDB 是否采用了你图中的数据库架构？</h1>
+<p><strong>整体架构是这样的，而且能够在 HuaDB 源码中找到非常明确的对应关系。</strong> 不过，在实际封锁调度和事务阻塞方面，你们最终集成分支的实现与之前讲解的完整数据库理论模型存在重要区别。</p>
+<p>我读取的是你的私有仓库 <a href="https://github.com/q3483109023/huadb" target="_blank" rel="noopener">q3483109023/huadb</a>，以最终课程集成分支为分析对象：</p>
+<div class="tablewrap"><table><thead><tr><th>项目</th><th>信息</th></tr></thead><tbody><tr><td>分支</td><td><code>course-final</code></td></tr><tr><td>Commit</td><td><code>c42502e45849d299d912f8309fa508c507aa5641</code></td></tr><tr><td>提交说明</td><td>experiment: evaluate buffer capacity impact on join algorithms</td></tr><tr><td>提交日期</td><td>2026-12-14</td></tr></tbody></table></div>
+<p>以下源码链接均指向这一固定提交，避免与 <code>lab1</code>、<code>lab3</code>、<code>lab5</code> 等实验分支混淆。</p>
+<h2>1. HuaDB 实际运行架构</h2>
+<figure><div class="pair"><div><div class="node blue"><strong>客户端 A</strong><small>Unix Socket</small></div><div class="arrow">↓ </div><div class="node "><strong>client_handler 线程</strong></div><div class="arrow">↓ </div><div class="node blue"><strong>Connection</strong><small>xid = T1</small></div></div><div><div class="node green"><strong>客户端 B</strong><small>Unix Socket</small></div><div class="arrow">↓ </div><div class="node "><strong>client_handler 线程</strong></div><div class="arrow">↓ </div><div class="node green"><strong>Connection</strong><small>xid = T2</small></div></div></div><div class="arrow">↓ </div><div class="frame"><strong>共享 DatabaseEngine 实例</strong><div class="node "><strong>DatabaseEngine::ExecuteSql()</strong></div><div class="arrow">↓ </div><div class="pair"><div><div class="node "><strong>PostgresParser</strong></div><div class="arrow">↓ </div><div class="node "><strong>Binder / Planner / Optimizer</strong></div><div class="arrow">↓ </div><div class="node "><strong>ExecutorContext</strong></div><div class="arrow">↓ </div><div class="node "><strong>UpdateExecutor</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScanExecutor</strong></div></div><div><div class="node "><strong>PostgresParser</strong></div><div class="arrow">↓ </div><div class="node "><strong>Binder / Planner / Optimizer</strong></div><div class="arrow">↓ </div><div class="node "><strong>ExecutorContext</strong></div><div class="arrow">↓ </div><div class="node "><strong>ProjectionExecutor</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScanExecutor</strong></div></div></div><div class="arrow">↓ 共享内核对象</div><div class="nodes"><div class="node "><strong>TransactionManager</strong></div><div class="node "><strong>LockManager</strong></div><div class="node "><strong>Catalog / Table</strong></div><div class="node "><strong>BufferPool</strong></div><div class="node "><strong>LogManager</strong></div><div class="node "><strong>Disk</strong></div></div></div></figure>
+<p>这张图是根据 <code>course-final</code> 实际源码组织的。两个线程调用的是同一个 <code>DatabaseEngine</code> 实例中的 <code>ExecuteSql()</code> 函数，但每次调用都会创建自己的解析、计划及执行器对象。</p>
+<h2>2. 概念与实际代码的对应</h2>
+<div class="tablewrap"><table><thead><tr><th>之前的概念架构</th><th>HuaDB 实际对应类或函数</th></tr></thead><tbody><tr><td>客户端</td><td><code>src/bin/client.cpp</code></td></tr><tr><td>服务端连接处理</td><td><code>client_handler()</code></td></tr><tr><td>Session</td><td><code>Connection</code> + <code>DatabaseEngine::xids_</code></td></tr><tr><td>SQL 处理入口</td><td><code>DatabaseEngine::ExecuteSql()</code></td></tr><tr><td>词法、语法分析</td><td><code>duckdb::PostgresParser</code></td></tr><tr><td>语义绑定</td><td><code>Binder::BindStatement()</code></td></tr><tr><td>计划生成</td><td><code>Planner::PlanQuery()</code></td></tr><tr><td>查询优化</td><td><code>Optimizer::Optimize()</code></td></tr><tr><td>物理计划节点</td><td><code>Operator</code> 及其子类</td></tr><tr><td>创建运行时算子树</td><td><code>ExecutorFactory::CreateExecutor()</code></td></tr><tr><td>执行上下文</td><td><code>ExecutorContext</code></td></tr><tr><td>火山模型</td><td><code>Executor::Init()</code>、<code>Next()</code></td></tr><tr><td>事务管理器</td><td><code>TransactionManager</code></td></tr><tr><td>封锁调度器</td><td><code>LockManager</code></td></tr><tr><td>缓冲区管理器</td><td><code>BufferPool</code></td></tr><tr><td>日志管理器</td><td><code>LogManager</code></td></tr><tr><td>记录管理</td><td><code>Table</code>、<code>TablePage</code>、<code>TableScan</code></td></tr><tr><td>磁盘管理</td><td><code>Disk</code></td></tr></tbody></table></div>
+<p><strong>特别重要的发现：</strong> <code>course-final</code> 的 <code>LockManager</code> 遇到不相容的锁时，直接返回 <code>false</code>，并不维护完整的等待队列，也没有实现之前讲解的休眠、唤醒和继续执行机制。下面会结合源码具体解释。</p>
+<h1>二、从客户端启动到服务器接收 SQL</h1>
+<h2>2.1 数据库管理员启动服务器</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/bin/server.cpp" target="_blank" rel="noopener">src/bin/server.cpp</a></p>
+<p>入口函数：</p>
+<pre data-language="cpp"><code>int main()</code></pre>
+<p>关键代码：</p>
+<pre data-language="cpp"><code>auto database = std::make_unique&lt;huadb::DatabaseEngine&gt;();
+
+int server_socket = socket(AF_UNIX, SOCK_STREAM, 0);</code></pre>
+<p>这里创建了整个数据库的核心对象 <code>DatabaseEngine</code>，随后创建 Unix Domain Socket，监听客户端连接。</p>
+<p>最重要的是下面这段代码：</p>
+<pre data-language="cpp"><code>while (true) {
+    // 省略信号处理
+
+    int client_socket = accept(
+        server_socket,
+        (struct sockaddr *)&amp;client_addr,
+        &amp;client_addr_len
+    );
+
+    // 省略错误处理
+
+    std::thread(
+        client_handler,
+        client_socket,
+        std::ref(*database)
+    ).detach();
+}</code></pre>
+<p>注意 <code>std::ref(*database)</code>。</p>
+<p><strong>每个客户端建立连接时，HuaDB 创建一个独立的线程，但传递给这些线程的是同一个 DatabaseEngine 对象的引用。</strong></p>
+<figure><div class="node "><strong>Server · main()</strong></div><div class="arrow">↓ </div><div class="pair"><div><div class="node blue"><strong>Thread A</strong><small>client_handler()<br>client_socket = 4</small></div></div><div><div class="node green"><strong>Thread B</strong><small>client_handler()<br>client_socket = 5</small></div></div></div><div class="arrow">↓ </div><div class="node gold"><strong>唯一的 DatabaseEngine 实例</strong><small>std::ref(*database)</small></div></figure>
+<p>这正是你之前理解的<strong>多个执行任务调用共享数据库内核</strong>的基础。</p>
+<h2>2.2 初始化共享的数据库内核服务</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L21-L63" target="_blank" rel="noopener">src/database/database_engine.cpp · L21–63</a></p>
+<p>函数：</p>
+<pre data-language="cpp"><code>DatabaseEngine::DatabaseEngine()</code></pre>
+<p>在首次初始化的路径中，关键代码如下，省略了控制文件读写等细节：</p>
+<pre data-language="cpp"><code>disk_ = std::make_unique&lt;Disk&gt;();
+
+lock_manager_ = std::make_unique&lt;LockManager&gt;();
+
+transaction_manager_ =
+    std::make_unique&lt;TransactionManager&gt;(
+        *lock_manager_, FIRST_XID
+    );
+
+log_manager_ =
+    std::make_unique&lt;LogManager&gt;(
+        *disk_, *transaction_manager_, FIRST_LSN
+    );
+
+buffer_pool_ =
+    std::make_shared&lt;BufferPool&gt;(
+        *disk_, *log_manager_
+    );
+
+log_manager_-&gt;SetBufferPool(buffer_pool_);
+
+catalog_ = std::make_unique&lt;Catalog&gt;(
+    *buffer_pool_, *log_manager_, oid
+);
+
+log_manager_-&gt;SetCatalog(catalog_);</code></pre>
+<p>这些模块之间并不是互相独立的，它们在构造时就建立了引用关系。</p>
+<figure><div class="frame"><strong>DatabaseEngine</strong><svg viewBox="0 0 350 280" role="img" aria-label="共享对象引用关系"><defs><marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#81929c"/></marker></defs><g fill="none" stroke="#81929c" stroke-width="1.5" marker-end="url(#arr)"><path d="M160 47 H190"/><path d="M87 98 V72"/><path d="M190 123 H160"/><path d="M262 147 V217"/><path d="M87 147 V217"/><path d="M190 242 H160"/></g><g stroke="#b67f27" stroke-dasharray="4 3" fill="none" marker-end="url(#arr)"><path d="M160 136 H174 V187 H240 V217"/><path d="M284 217 V172 H144 V147"/></g><rect x="15" y="23" width="145" height="49" rx="5" fill="#e7f4f0" stroke="#16848d"/><text x="87.5" y="43" text-anchor="middle" font-size="11">TransactionManager</text><text x="87.5" y="59" text-anchor="middle" font-size="10">事务与快照</text><rect x="190" y="23" width="145" height="49" rx="5" fill="#e7f4f0" stroke="#16848d"/><text x="262.5" y="43" text-anchor="middle" font-size="11">LockManager</text><text x="262.5" y="59" text-anchor="middle" font-size="10">锁表</text><rect x="15" y="98" width="145" height="49" rx="5" fill="#e7f4f0" stroke="#16848d"/><text x="87.5" y="118" text-anchor="middle" font-size="11">LogManager</text><text x="87.5" y="134" text-anchor="middle" font-size="10">ATT / DPT / WAL</text><rect x="190" y="98" width="145" height="49" rx="5" fill="#e7f4f0" stroke="#16848d"/><text x="262.5" y="118" text-anchor="middle" font-size="11">Catalog</text><text x="262.5" y="134" text-anchor="middle" font-size="10">表与列元数据</text><rect x="15" y="217" width="145" height="49" rx="5" fill="#e7f4f0" stroke="#16848d"/><text x="87.5" y="237" text-anchor="middle" font-size="11">Disk</text><text x="87.5" y="253" text-anchor="middle" font-size="10">持久化文件</text><rect x="190" y="217" width="145" height="49" rx="5" fill="#e7f4f0" stroke="#16848d"/><text x="262.5" y="237" text-anchor="middle" font-size="11">BufferPool</text><text x="262.5" y="253" text-anchor="middle" font-size="10">缓存页面</text><text x="175" y="166" font-size="10" text-anchor="middle" fill="#a56b18">日志与缓冲池相互关联</text></svg></div></figure>
+<p class="caption">箭头表示对象持有其他内核服务的引用，不代表固定的执行顺序。</p>
+<p>这六个对象在客户端连接之前就已经创建，并且会在整个数据库运行期间持续存在。</p>
+<h2>2.3 客户端逐条发送 SQL</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/bin/client.cpp#L15-L34" target="_blank" rel="noopener">src/bin/client.cpp · L15–34</a></p>
+<p>函数：</p>
+<pre data-language="cpp"><code>int PlainShell(int client_socket)</code></pre>
+<p>核心代码：</p>
+<pre data-language="cpp"><code>while (std::getline(std::cin, query)) {
+
+    ssize_t bytes_sent = send(
+        client_socket,
+        query.c_str(),
+        query.size(),
+        0
+    );
+
+    // 省略错误处理
+
+    char buffer[1 &lt;&lt; 20];
+
+    ssize_t bytes_read = recv(
+        client_socket,
+        buffer,
+        sizeof(buffer),
+        0
+    );
+
+    // 省略错误处理和结果输出
+}</code></pre>
+<p>这就验证了你上一条问题的答案。</p>
+<p>HuaDB 的普通命令行客户端执行的是：</p>
+<p><strong>读取 SQL → 发送 SQL → 等待服务器返回结果 → 读取下一条 SQL。</strong></p>
+<p>服务器不需要提前收到整个事务。</p>
+<h2>2.4 每个客户端都有自己的 Connection</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/bin/server.cpp" target="_blank" rel="noopener">src/bin/server.cpp</a></p>
+<p>函数：</p>
+<pre data-language="cpp"><code>void client_handler(
+    int client_socket,
+    huadb::DatabaseEngine &amp;database
+)</code></pre>
+<p>核心代码：</p>
+<pre data-language="cpp"><code>auto connection =
+    std::make_unique&lt;huadb::Connection&gt;(database);
+
+while ((bytes_read = recv(
+    client_socket, buffer, sizeof(buffer), 0
+)) &gt; 0) {
+
+    buffer[bytes_read] = '\0';
+
+    try {
+        auto writer = huadb::FortWriter();
+
+        connection-&gt;SendQuery(buffer, writer);
+
+        std::string result;
+
+        for (const auto &amp;table : writer.tables_) {
+            result += table;
+        }
+
+        send_result(
+            client_socket,
+            &quot;R&quot; + result,
+            *connection
+        );
+    } catch (std::exception &amp;e) {
+        // 将错误返回客户端
+    }
+}
+
+connection-&gt;Rollback();
+close(client_socket);</code></pre>
+<p>这里能够看到 Connection 的生命周期：</p>
+<ul><li>客户端连接时创建。</li><li>同一个客户端发送的多条 SQL 共用该 Connection。</li><li>客户端断开时，尝试回滚尚未结束的事务。</li></ul>
+<p>因此，HuaDB 中的 <code>Connection</code> 承担了此前所说的部分 Session 职责。</p>
+<h1>三、HuaDB 如何将多条 SQL 关联到同一个事务？</h1>
+<h2>3.1 Connection 的数据结构</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/connection.h" target="_blank" rel="noopener">src/database/connection.h</a></p>
+<pre data-language="cpp"><code>class Connection {
+ public:
+    explicit Connection(DatabaseEngine &amp;database);
+
+    void SendQuery(
+        const std::string &amp;sql,
+        ResultWriter &amp;writer
+    ) const;
+
+    std::string GetCurrentDatabase() const;
+    bool InTransaction() const;
+    void Rollback() const;
+
+ private:
+    friend class DatabaseEngine;
+
+    mutable bool profile_enabled_ = false;
+    mutable bool trace_enabled_ = false;
+
+    DatabaseEngine &amp;database_;
+};</code></pre>
+<p>这里有一个与之前概念图不同的设计。</p>
+<p><strong>Connection 内部并没有直接存储当前事务的 XID。</strong></p>
+<p>HuaDB 将 Connection 与事务编号之间的映射关系放在共享的 DatabaseEngine 中。</p>
+<h2>3.2 DatabaseEngine 保存事务映射</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.h" target="_blank" rel="noopener">src/database/database_engine.h</a></p>
+<pre data-language="cpp"><code>std::unordered_map&lt;const Connection *, xid_t&gt; xids_;
+
+std::unordered_map&lt;
+    const Connection *,
+    IsolationLevel
+&gt; isolation_levels_;
+
+std::unordered_set&lt;const Connection *&gt;
+    auto_transaction_set_;</code></pre>
+<p>假设两个客户端分别开启事务，那么内部数据可以理解为：</p>
+<figure><div class="pair"><div><div class="node blue"><strong>Connection A</strong><small>对象地址</small></div></div><div><div class="node green"><strong>Connection B</strong><small>对象地址</small></div></div></div><div class="arrow">↓ </div><div class="frame"><strong>DatabaseEngine::xids_</strong><table><thead><tr><th>Connection*</th><th>xid_t</th></tr></thead><tbody><tr><td>&amp;connectionA</td><td>1</td></tr><tr><td>&amp;connectionB</td><td>2</td></tr></tbody></table></div></figure>
+<p>这张映射表就是 HuaDB 将同一客户端的不同 SQL 关联到同一事务的关键。</p>
+<h2>3.3 BEGIN 如何创建事务？</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L463-L471" target="_blank" rel="noopener">DatabaseEngine::Begin() · L463–471</a></p>
+<pre data-language="cpp"><code>void DatabaseEngine::Begin(
+    const Connection &amp;connection
+) {
+    if (InTransaction(connection)) {
+        throw DbException(
+            &quot;There is already a transaction in progress&quot;
+        );
+    } else {
+        auto xid = transaction_manager_-&gt;Begin();
+
+        xids_[&amp;connection] = xid;
+
+        log_manager_-&gt;AppendBeginLog(xid);
+    }
+}</code></pre>
+<p>随后调用真正的事务管理器。</p>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/transaction/transaction_manager.cpp#L27-L36" target="_blank" rel="noopener">TransactionManager::Begin() · L27–36</a></p>
+<pre data-language="cpp"><code>xid_t TransactionManager::Begin() {
+    auto xid = next_xid_++;
+
+    std::unordered_set&lt;xid_t&gt; active_xids;
+
+    for (const auto [xid, _] : xid2cid_) {
+        active_xids.insert(xid);
+    }
+
+    xid2active_set_[xid] = active_xids;
+
+    xid2cid_[xid] = FIRST_CID;
+
+    return xid;
+}</code></pre>
+<p>这个函数完成三个任务：</p>
+<div class="tablewrap"><table><thead><tr><th>数据结构</th><th>作用</th></tr></thead><tbody><tr><td><code>next_xid_</code></td><td>分配新的事务编号</td></tr><tr><td><code>xid2active_set_</code></td><td>保存事务开始时的活跃事务集合，即快照依据</td></tr><tr><td><code>xid2cid_</code></td><td>保存事务内部的命令编号 CID</td></tr></tbody></table></div>
+<p>例如，T1 先开始，T2 随后开始，那么数据结构可能是：</p>
+<div class="pair"><div><div class="frame"><strong>xid2cid_</strong><table><thead><tr><th>XID</th><th>CID</th></tr></thead><tbody><tr><td>1</td><td>1</td></tr><tr><td>2</td><td>1</td></tr></tbody></table></div></div><div><div class="frame"><strong>xid2active_set_</strong><table><thead><tr><th>XID</th><th>Active set</th></tr></thead><tbody><tr><td>1</td><td>∅</td></tr><tr><td>2</td><td>{1}</td></tr></tbody></table></div></div></div>
+<p>这也是后续 MVCC 判断记录可见性所使用的真实数据。</p>
+<h1>四、一条 SQL 如何变成物理执行器？</h1>
+<p>接下来使用一条示例 SQL，沿 <code>course-final</code> 的真实源码追踪整个过程。</p>
+<pre data-language="sql"><code>UPDATE account
+SET balance = balance - 100
+WHERE id = 101;</code></pre>
+<p>假设当前表中存在以下记录，页面与槽位编号仅用于示例：</p>
+<div class="tablewrap"><table><thead><tr><th>RID</th><th style="text-align:right">id</th><th style="text-align:right">balance</th></tr></thead><tbody><tr><td>(0,0)</td><td style="text-align:right">101</td><td style="text-align:right">500</td></tr><tr><td>(0,1)</td><td style="text-align:right">102</td><td style="text-align:right">300</td></tr><tr><td>(0,2)</td><td style="text-align:right">103</td><td style="text-align:right">700</td></tr></tbody></table></div>
+<h2>4.1 SQL 进入 DatabaseEngine</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/connection.cpp" target="_blank" rel="noopener">src/database/connection.cpp</a></p>
+<pre data-language="cpp"><code>void Connection::SendQuery(
+    const std::string &amp;sql,
+    ResultWriter &amp;writer
+) const {
+    database_.ExecuteSql(sql, writer, *this);
+}</code></pre>
+<p>注意最后一个参数 <code>*this</code>。</p>
+<p>它将当前 Connection 对象传给 DatabaseEngine，使数据库能够找到该客户端对应的事务编号。</p>
+<h2>4.2 词法分析、语法分析</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L109-L128" target="_blank" rel="noopener">DatabaseEngine::ExecuteSql() · L109–128</a></p>
+<pre data-language="cpp"><code>duckdb::PostgresParser parser;
+
+parser.Parse(sql);
+
+if (!parser.success) {
+    throw DbException(parser.error_message);
+}
+
+if (parser.parse_tree == nullptr) {
+    return;
+}</code></pre>
+<p>随后提取语法树中的各条语句：</p>
+<pre data-language="cpp"><code>std::vector&lt;duckdb_libpgquery::PGNode *&gt;
+    statement_nodes;
+
+for (auto *node = parser.parse_tree-&gt;head;
+     node != nullptr;
+     node = lnext(node)) {
+
+    statement_nodes.push_back(
+        reinterpret_cast&lt;duckdb_libpgquery::PGNode *&gt;(
+            node-&gt;data.ptr_value
+        )
+    );
+}</code></pre>
+<p>HuaDB 的输入与输出关系为：</p>
+<figure><div class="node "><strong>UPDATE account</strong><small>SET balance = balance - 100<br>WHERE id = 101;</small></div><div class="arrow">↓ </div><div class="node "><strong>PostgresParser::Parse()</strong></div><div class="arrow">↓ </div><div class="node "><strong>PGUpdateStmt</strong></div><div class="arrow">↓ </div><div class="nodes"><div class="node "><strong>relation</strong><small>account</small></div><div class="node "><strong>targetList</strong><small>balance - 100</small></div><div class="node "><strong>whereClause</strong><small>id = 101</small></div></div></figure>
+<p>这里使用已有的 PostgreSQL Parser 封装，而不是 HuaDB 自己重新实现整套 SQL 词法和语法分析算法。</p>
+<h2>4.3 语义绑定 Binder</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/binder/binder.cpp#L219-L238" target="_blank" rel="noopener">src/binder/binder.cpp · L219–238</a></p>
+<p>入口：</p>
+<pre data-language="cpp"><code>Binder binder(*catalog_);
+
+auto statement = binder.BindStatement(stmt);</code></pre>
+<p>对于 UPDATE，进一步进入：</p>
+<pre data-language="cpp"><code>Binder::BindUpdateStatement(...)</code></pre>
+<p>关键代码：</p>
+<pre data-language="cpp"><code>auto table = BindBaseTableRef(
+    stmt-&gt;relation-&gt;relname,
+    std::nullopt
+);
+
+table_ = table.get();
+
+auto filter = std::make_unique&lt;Expression&gt;();
+
+if (stmt-&gt;whereClause != nullptr) {
+    filter = BindExpression(stmt-&gt;whereClause);
+}</code></pre>
+<p>然后处理更新表达式：</p>
+<pre data-language="cpp"><code>for (auto *node = stmt-&gt;targetList-&gt;head;
+     node != nullptr;
+     node = lnext(node)) {
+
+    auto *target =
+        reinterpret_cast&lt;
+            duckdb_libpgquery::PGResTarget *
+        &gt;(node-&gt;data.ptr_value);
+
+    auto column =
+        ResolveColumnFromBaseTable(
+            *table, {target-&gt;name}
+        );
+
+    update_exprs.emplace_back(
+        std::make_pair(
+            std::move(column),
+            BindExpression(target-&gt;val)
+        )
+    );
+}
+
+return std::make_unique&lt;UpdateStatement&gt;(
+    std::move(table),
+    std::move(filter),
+    std::move(update_exprs)
+);</code></pre>
+<p>其中 <code>BindBaseTableRef()</code> 还会查询系统目录：</p>
+<pre data-language="cpp"><code>auto oid = catalog_.GetTableOid(table_name);
+
+auto column_list =
+    catalog_.GetTableColumnList(table_name);
+
+return std::make_unique&lt;BaseTableRef&gt;(
+    std::move(table_name),
+    std::move(alias),
+    oid,
+    column_list
+);</code></pre>
+<p>这一阶段真正建立了：</p>
+<div class="tablewrap"><table><thead><tr><th>SQL 中的内容</th><th>绑定后的含义</th></tr></thead><tbody><tr><td><code>account</code></td><td>实际表 OID 和表元数据</td></tr><tr><td><code>id</code></td><td>实际列定义</td></tr><tr><td><code>balance</code></td><td>实际列定义</td></tr><tr><td><code>id = 101</code></td><td>绑定后的条件表达式</td></tr><tr><td><code>balance - 100</code></td><td>绑定后的更新表达式</td></tr></tbody></table></div>
+<p><strong>这里得到的是 UpdateStatement 对象，而不是实际数据记录。</strong></p>
+<h2>4.4 生成查询计划 Planner</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/planner/planner.cpp#L110-L134" target="_blank" rel="noopener">src/planner/planner.cpp · L110–134</a></p>
+<p>入口：</p>
+<pre data-language="cpp"><code>Planner planner(force_join_);
+
+auto plan = planner.PlanQuery(*statement);</code></pre>
+<p><code>PlanQuery()</code> 根据语句类型进入不同分支：</p>
+<pre data-language="cpp"><code>case StatementType::UPDATE_STATEMENT:
+    return PlanUpdate(
+        dynamic_cast&lt;const UpdateStatement &amp;&gt;(stmt)
+    );</code></pre>
+<p><code>PlanUpdate()</code> 首先创建扫描计划，再创建过滤节点：</p>
+<pre data-language="cpp"><code>auto table = PlanTableRef(*stmt.table_);
+
+auto filter_expr =
+    PlanExpression(*stmt.filter_, {table});
+
+auto filter_column_list =
+    std::make_shared&lt;ColumnList&gt;(
+        table-&gt;OutputColumns()
+    );
+
+auto filter_node =
+    std::make_shared&lt;FilterOperator&gt;(
+        filter_column_list,
+        std::move(table),
+        std::move(filter_expr)
+    );</code></pre>
+<p>最后构造 Update 节点：</p>
+<pre data-language="cpp"><code>return std::make_shared&lt;UpdateOperator&gt;(
+    std::move(column_list),
+    std::move(filter_node),
+    stmt.table_-&gt;oid_,
+    std::move(update_exprs)
+);</code></pre>
+<p>最终得到以下计划树：</p>
+<figure><div class="node gold"><strong>UpdateOperator</strong><small>balance = balance − 100</small></div><div class="arrow">↓ </div><div class="node blue"><strong>FilterOperator</strong><small>id = 101</small></div><div class="arrow">↓ </div><div class="node green"><strong>SeqScanOperator</strong><small>account · TableOID</small></div></figure>
+<p>在这个过程中，HuaDB 使用 <code>Operator</code> 作为计划节点的基本类型。</p>
+<h2>4.5 查询优化</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/optimizer/optimizer.cpp#L452-L466" target="_blank" rel="noopener">src/optimizer/optimizer.cpp · L452–466</a></p>
+<pre data-language="cpp"><code>Optimizer optimizer(
+    *catalog_,
+    join_order_algorithm_,
+    enable_projection_pushdown_
+);
+
+plan = optimizer.Optimize(plan);</code></pre>
+<p><code>Optimize()</code> 中真正执行的主要变换为：</p>
+<pre data-language="cpp"><code>stage(
+    &quot;Predicate normalization and splitting&quot;,
+    [&amp;](auto p) {
+        return SplitPredicates(std::move(p));
+    }
+);
+
+stage(
+    &quot;Predicate pushdown&quot;,
+    [&amp;](auto p) {
+        return PushDown(std::move(p));
+    }
+);
+
+stage(
+    &quot;Join reorder&quot;,
+    [&amp;](auto p) {
+        return ReorderJoin(std::move(p));
+    }
+);
+
+return plan;</code></pre>
+<p>这里需要区分课本的概念架构与 HuaDB 的工程实现。</p>
+<p>HuaDB 没有严格划分为独立的逻辑计划生成器、逻辑优化器、物理计划生成器和物理优化器，而是由 Planner 构造带有具体算子类型的 <code>Operator</code> 树，再由 Optimizer 对它进行变换。</p>
+<h1>五、最关键的桥梁：ExecutorContext</h1>
+<p>这是整个源码中最值得你关注的数据结构之一。</p>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/executor_context.h" target="_blank" rel="noopener">src/executors/executor_context.h</a></p>
+<pre data-language="cpp"><code>class ExecutorContext {
+    // 省略构造函数和访问函数
+
+ private:
+    BufferPool &amp;buffer_pool_;
+
+    Catalog &amp;catalog_;
+
+    TransactionManager &amp;transaction_manager_;
+
+    LockManager &amp;lock_manager_;
+
+    xid_t xid_;
+
+    IsolationLevel isolation_level_;
+
+    cid_t cid_;
+
+    bool is_modification_sql_;
+};</code></pre>
+<p>这个对象直接验证了你之前的理解：</p>
+<p><strong>每次 SQL 执行拥有独立的执行上下文，但是上下文内部保存的是共享数据库内核服务的引用。</strong></p>
+<figure><div class="pair"><div><div class="node blue"><strong>ExecutorContext A</strong><small>xid = 1<br>cid = 1<br>modification = true<br>BufferPool &amp;<br>LockManager &amp;<br>其他共享引用</small></div></div><div><div class="node green"><strong>ExecutorContext B</strong><small>xid = 2<br>cid = 1<br>modification = false<br>BufferPool &amp;<br>LockManager &amp;<br>其他共享引用</small></div></div></div><div class="arrow">↓ </div><div class="frame"><strong>两者引用同一批对象</strong><div class="nodes"><div class="node "><strong>BufferPool</strong></div><div class="node "><strong>Catalog</strong></div><div class="node "><strong>TransactionManager</strong></div><div class="node "><strong>LockManager</strong></div></div></div></figure>
+<p>在 <code>DatabaseEngine::ExecuteSql()</code> 中创建上下文的真实代码如下：</p>
+<pre data-language="cpp"><code>auto executor_context =
+    std::make_unique&lt;ExecutorContext&gt;(
+        *buffer_pool_,
+        *catalog_,
+        *transaction_manager_,
+        *lock_manager_,
+
+        xids_[&amp;connection],
+
+        isolation_level,
+
+        transaction_manager_-&gt;GetCidAndIncrement(
+            xids_[&amp;connection]
+        ),
+
+        is_modification_sql
+    );</code></pre>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L266-L279" target="_blank" rel="noopener">查看实际创建位置 · L266–279</a></p>
+<p>以后你在执行器源码中看到：</p>
+<pre data-language="cpp"><code>context_.GetLockManager()
+context_.GetBufferPool()
+context_.GetXid()
+context_.GetCid()</code></pre>
+<p>就可以理解为：当前算子通过自己的上下文访问共享内核服务和当前事务信息。</p>
+<h1>六、物理计划树如何变成真正的执行器树？</h1>
+<h2>6.1 ExecutorFactory</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/executor_factory.h" target="_blank" rel="noopener">src/executors/executor_factory.h</a></p>
+<p>入口：</p>
+<pre data-language="cpp"><code>auto executor =
+    ExecutorFactory::CreateExecutor(
+        *executor_context,
+        plan
+    );</code></pre>
+<p>Factory 内部通过 <code>Build()</code> 根据计划节点类型创建对应的执行器。</p>
+<p>例如 UPDATE：</p>
+<pre data-language="cpp"><code>case OperatorType::UPDATE: {
+    auto update_operator =
+        std::dynamic_pointer_cast&lt;
+            const UpdateOperator
+        &gt;(plan);
+
+    auto child = CreateExecutor(
+        context,
+        plan-&gt;GetChildren()[0]
+    );
+
+    return std::make_unique&lt;UpdateExecutor&gt;(
+        context,
+        std::move(update_operator),
+        std::move(child)
+    );
+}</code></pre>
+<p>FILTER：</p>
+<pre data-language="cpp"><code>case OperatorType::FILTER: {
+    auto filter_operator =
+        std::dynamic_pointer_cast&lt;
+            const FilterOperator
+        &gt;(plan);
+
+    auto child = CreateExecutor(
+        context,
+        plan-&gt;GetChildren()[0]
+    );
+
+    return std::make_unique&lt;FilterExecutor&gt;(
+        context,
+        std::move(filter_operator),
+        std::move(child)
+    );
+}</code></pre>
+<p>SEQSCAN：</p>
+<pre data-language="cpp"><code>case OperatorType::SEQSCAN: {
+    auto seqscan_operator =
+        std::dynamic_pointer_cast&lt;
+            const SeqScanOperator
+        &gt;(plan);
+
+    return std::make_unique&lt;SeqScanExecutor&gt;(
+        context,
+        std::move(seqscan_operator)
+    );
+}</code></pre>
+<p>可以看到，这实际上是一个<strong>递归构造过程</strong>。</p>
+<figure><div class="pair"><div><strong>Operator 树</strong></div><div><strong>Executor 树</strong></div></div><div class="convert"><div class="node blue"><strong>UpdateOperator</strong><small>静态计划描述</small></div><span>→</span><div class="node green"><strong>UpdateExecutor</strong><small>Init() / Next()</small></div></div><div class="arrow">↓ </div><div class="convert"><div class="node blue"><strong>FilterOperator</strong><small>静态计划描述</small></div><span>→</span><div class="node green"><strong>FilterExecutor</strong><small>Init() / Next()</small></div></div><div class="arrow">↓ </div><div class="convert"><div class="node blue"><strong>SeqScanOperator</strong><small>静态计划描述</small></div><span>→</span><div class="node green"><strong>SeqScanExecutor</strong><small>Init() / Next()</small></div></div><figcaption>ExecutorFactory 递归实例化</figcaption></figure>
+<h2>6.2 火山模型基类</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/executor.h" target="_blank" rel="noopener">src/executors/executor.h</a></p>
+<pre data-language="cpp"><code>class Executor {
+ public:
+    explicit Executor(
+        ExecutorContext &amp;context,
+        std::vector&lt;std::shared_ptr&lt;Executor&gt;&gt; children
+    )
+        : context_(context),
+          children_(std::move(children)) {}
+
+    virtual ~Executor() = default;
+
+    virtual void Init() = 0;
+
+    virtual std::shared_ptr&lt;Record&gt; Next() = 0;
+
+ protected:
+    ExecutorContext &amp;context_;
+
+    std::vector&lt;std::shared_ptr&lt;Executor&gt;&gt; children_;
+};</code></pre>
+<p>每个执行器都拥有：</p>
+<ul><li>当前 SQL 的执行上下文 <code>context_</code>。</li><li>子执行器 <code>children_</code>。</li><li>初始化函数 <code>Init()</code>。</li><li>获取下一条元组的函数 <code>Next()</code>。</li></ul>
+<p>与标准火山模型略有区别的是，HuaDB 在此基类中没有显式定义 <code>Close()</code>，对象释放主要依赖 C++ 对象生命周期。</p>
+<h2>6.3 谁驱动整棵物理执行器树？</h2>
+<p>还是 <code>DatabaseEngine::ExecuteSql()</code>。</p>
+<pre data-language="cpp"><code>executor-&gt;Init();
+
+size_t record_count = 0;
+
+while (auto record = executor-&gt;Next()) {
+
+    writer.BeginRow();
+
+    for (const auto &amp;value : record-&gt;GetValues()) {
+        writer.WriteCell(value.ToString());
+    }
+
+    writer.EndRow();
+
+    record_count++;
+}
+
+writer.EndTable();
+
+writer.WriteRowCount(record_count);</code></pre>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L279-L291" target="_blank" rel="noopener">源码位置 · L279–291</a></p>
+<p>这就是实际驱动火山模型执行的最外层循环。</p>
+<h1>七、物理执行器究竟在哪一步调用封锁调度器？</h1>
+<p>以下是整条 UPDATE 的实际调用顺序。</p>
+<h2>7.1 初始化执行器树，申请表级意向锁</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/update_executor.cpp" target="_blank" rel="noopener">src/executors/update_executor.cpp</a></p>
+<pre data-language="cpp"><code>void UpdateExecutor::Init() {
+    finished_ = false;
+
+    children_[0]-&gt;Init();
+
+    table_ = context_.GetCatalog().GetTable(
+        plan_-&gt;GetTableOid()
+    );
+}</code></pre>
+<p>子算子 Filter：</p>
+<pre data-language="cpp"><code>void FilterExecutor::Init() {
+    children_[0]-&gt;Init();
+}</code></pre>
+<p>最终进入 SeqScanExecutor：</p>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/seqscan_executor.cpp" target="_blank" rel="noopener">src/executors/seqscan_executor.cpp</a></p>
+<pre data-language="cpp"><code>void SeqScanExecutor::Init() {
+    auto table = context_.GetCatalog().GetTable(
+        plan_-&gt;GetTableOid()
+    );
+
+    const LockType table_lock =
+        context_.IsModificationSql()
+            ? LockType::IX
+            : LockType::IS;
+
+    if (!context_.GetLockManager().LockTable(
+        context_.GetXid(),
+        table_lock,
+        plan_-&gt;GetTableOid()
+    )) {
+        throw DbException(&quot;Cannot acquire table lock&quot;);
+    }
+
+    // 后续初始化快照与扫描器
+}</code></pre>
+<p><strong>第一次封锁调度器调用发生在 SeqScanExecutor::Init() 中。</strong></p>
+<p>此时还没有读取实际记录。</p>
+<figure><div class="node "><strong>UpdateExecutor::Init()</strong></div><div class="arrow">↓ </div><div class="node "><strong>FilterExecutor::Init()</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScanExecutor::Init()</strong></div><div class="arrow">↓ </div><div class="node gold"><strong>LockManager::LockTable()</strong><small>xid = 1<br>lock_type = IX<br>oid = account 的表 OID</small></div></figure>
+<h2>7.2 初始化 MVCC 快照与 TableScan</h2>
+<p>仍然在 <code>SeqScanExecutor::Init()</code> 中：</p>
+<pre data-language="cpp"><code>if (context_.GetIsolationLevel() ==
+    IsolationLevel::READ_COMMITTED) {
+
+    active_xids_ =
+        context_.GetTransactionManager()
+            .GetActiveTransactions();
+
+} else {
+
+    active_xids_ =
+        context_.GetTransactionManager()
+            .GetSnapshot(context_.GetXid());
+}
+
+scan_ = std::make_unique&lt;TableScan&gt;(
+    context_.GetBufferPool(),
+    table,
+    Rid{table-&gt;GetFirstPageId(), 0}
+);</code></pre>
+<p>这一步完成两个重要工作：</p>
+<div class="tablewrap"><table><thead><tr><th>操作</th><th>产生的对象</th></tr></thead><tbody><tr><td>获取事务快照</td><td><code>active_xids_</code></td></tr><tr><td>初始化扫描器</td><td><code>TableScan</code>，包含起始 RID</td></tr></tbody></table></div>
+<p>这就是你学习的 MVCC 快照机制，在 HuaDB 物理执行流程中的第一个应用位置。</p>
+<h1>八、火山模型怎样取得真实数据？</h1>
+<p>初始化结束后，外层调用：</p>
+<pre data-language="cpp"><code>executor-&gt;Next();</code></pre>
+<h2>8.1 UpdateExecutor::Next()</h2>
+<p>先申请 IX 锁，然后向子算子拉取元组：</p>
+<pre data-language="cpp"><code>if (!context_.GetLockManager().LockTable(
+    context_.GetXid(),
+    LockType::IX,
+    plan_-&gt;GetTableOid()
+)) {
+    throw DbException(&quot;Cannot acquire table lock&quot;);
+}
+
+while (auto record = children_[0]-&gt;Next()) {
+    // 后续更新操作
+}</code></pre>
+<p>注意，UpdateExecutor 这里又申请了一次 IX 锁。LockManager 会处理本事务已有的锁及锁升级关系。</p>
+<h2>8.2 FilterExecutor::Next()</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/filter_executor.cpp#L11-L19" target="_blank" rel="noopener">src/executors/filter_executor.cpp · L11–19</a></p>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Record&gt; FilterExecutor::Next() {
+
+    while (auto record = children_[0]-&gt;Next()) {
+
+        auto value =
+            plan_-&gt;predicate_-&gt;Evaluate(record);
+
+        if (!value.IsNull() &amp;&amp;
+            value.GetValue&lt;bool&gt;()) {
+
+            return record;
+        }
+    }
+
+    return nullptr;
+}</code></pre>
+<p>Filter 本身不知道数据在哪里，它只是反复向 SeqScan 请求记录，再判断是否满足谓词。</p>
+<h2>8.3 SeqScanExecutor::Next()</h2>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Record&gt; SeqScanExecutor::Next() {
+
+    return scan_-&gt;GetNextRecord(
+        context_.GetXid(),
+        context_.GetIsolationLevel(),
+        context_.GetCid(),
+        active_xids_
+    );
+}</code></pre>
+<p>这里继续调用 TableScan。</p>
+<figure><div class="node "><strong>UpdateExecutor</strong></div><div class="arrow"><span class="blueText">↓ Next()</span>　<span class="greenText">↑ (101, 500)</span></div><div class="node "><strong>FilterExecutor</strong></div><div class="arrow"><span class="blueText">↓ Next()</span>　<span class="greenText">↑ (101, 500)</span></div><div class="node "><strong>SeqScanExecutor</strong></div><div class="arrow"><span class="blueText">↓ GetNextRecord</span>　<span class="greenText">↑ (101, 500)</span></div><div class="node "><strong>TableScan</strong></div><figcaption>向下调用函数，向上返回 Record</figcaption></figure>
+<h1>九、TableScan 如何读取数据页及判断版本可见性？</h1>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table_scan.cpp#L12-L73" target="_blank" rel="noopener">src/table/table_scan.cpp · L12–73</a></p>
+<p>函数：</p>
+<pre data-language="cpp"><code>TableScan::GetNextRecord(...)</code></pre>
+<h2>9.1 调用 BufferPool</h2>
+<pre data-language="cpp"><code>while (rid_.page_id_ != NULL_PAGE_ID) {
+
+    auto page = buffer_pool_.GetPage(
+        table_-&gt;GetDbOid(),
+        table_-&gt;GetOid(),
+        rid_.page_id_
+    );
+
+    TablePage table_page(page);</code></pre>
+<p>传入 BufferPool 的参数为：</p>
+<pre data-language="text"><code>数据库 OID
+表 OID
+PageID</code></pre>
+<p>返回的是：</p>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Page&gt;</code></pre>
+<p>即一个页面对象，而不是一条元组。</p>
+<h2>9.2 BufferPool::GetPage()</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/storage/buffer_pool.cpp#L42-L62" target="_blank" rel="noopener">src/storage/buffer_pool.cpp · L42–62</a></p>
+<p>关键代码：</p>
+<pre data-language="cpp"><code>auto entry = hashmap.find({table_oid, page_id});
+
+if (entry == hashmap.end()) {
+
+    auto page = std::make_shared&lt;Page&gt;();
+
+    disk_.ReadPage(
+        Disk::GetFilePath(db_oid, table_oid),
+        page_id,
+        page-&gt;GetData()
+    );
+
+    AddToBuffer(
+        db_oid,
+        table_oid,
+        page_id,
+        page
+    );
+
+    return page;
+
+} else {
+
+    // 普通数据页更新置换策略状态
+
+    return buffers[entry-&gt;second].page_;
+}</code></pre>
+<figure><div class="node "><strong>GetPage(db_oid, table_oid, 0)</strong></div><div class="arrow">↓ </div><div class="node gold"><strong>hashmap 命中？</strong></div><div class="arrow">↓ </div><div class="pair"><div><div class="node green"><strong>Buffer Pool</strong><small>是 · 取得已有页面</small></div></div><div><div class="node gold"><strong>Disk::ReadPage()</strong><small>否 · 读取并缓存页面</small></div></div></div><div class="arrow">↓ </div><div class="node green"><strong>shared_ptr&lt;Page&gt;</strong></div></figure>
+<p>如果缓冲区已满，<code>AddToBuffer()</code> 还会调用置换策略的 <code>Evict()</code>，选择淘汰页面，并调用 <code>FlushPage()</code>。</p>
+<p>这就是之前学习的缓冲池、磁盘访问和置换算法在 SQL 执行中的应用位置。</p>
+<h2>9.3 TablePage::GetRecord()</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table_page.cpp#L80-L88" target="_blank" rel="noopener">src/table/table_page.cpp · L80–88</a></p>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Record&gt; TablePage::GetRecord(
+    Rid rid,
+    const ColumnList &amp;column_list
+) {
+    if (rid.slot_id_ &gt;= GetRecordCount()) {
+        return nullptr;
+    }
+
+    auto record = std::make_shared&lt;Record&gt;();
+
+    record-&gt;DeserializeFrom(
+        page_data_ + slots_[rid.slot_id_].offset_,
+        column_list
+    );
+
+    record-&gt;SetRid(rid);
+
+    return record;
+}</code></pre>
+<p>现在才真正将页面中的字节转换为 Record 对象。</p>
+<figure><div class="frame"><strong>Page 0</strong><div class="bytes"><span class="">Header</span><span class="">Slots</span><span class="">Free</span><span class="">R2</span><span class="">R1</span><span class="gold">R0</span></div><div class="arrow">Slots ─────────→ R0</div><figcaption>slots_[0].offset_</figcaption></div><div class="arrow">↓ </div><div class="node green"><strong>Record · RID(0,0)</strong><small>id = 101 | balance = 500</small></div></figure>
+<h2>9.4 MVCC 版本可见性判断</h2>
+<p>Record 被解码出来后，<strong>还不能直接返回给上层算子</strong>。</p>
+<p>TableScan 接下来判断这个版本对当前事务是否可见。</p>
+<pre data-language="cpp"><code>const xid_t xmin = record-&gt;GetXmin();
+const xid_t xmax = record-&gt;GetXmax();</code></pre>
+<p>关键的插入版本判断：</p>
+<pre data-language="cpp"><code>if (xmin == DDL_XID || xmin == NULL_XID) {
+
+    insert_visible = true;
+
+} else if (xmin == xid) {
+
+    insert_visible = record-&gt;GetCid() &lt; cid;
+
+} else if (active_xids.find(xmin) ==
+           active_xids.end()) {
+
+    insert_visible =
+        isolation_level ==
+            IsolationLevel::READ_COMMITTED
+        || xmin &lt; xid;
+}</code></pre>
+<p>删除版本判断：</p>
+<pre data-language="cpp"><code>if (xmax == NULL_XID) {
+
+    delete_visible = false;
+
+} else if (xmax == xid || xmax == DDL_XID) {
+
+    delete_visible = true;
+
+} else if (active_xids.find(xmax) !=
+           active_xids.end()) {
+
+    delete_visible = false;
+
+} else {
+
+    delete_visible =
+        isolation_level ==
+            IsolationLevel::READ_COMMITTED
+        || xmax &lt; xid;
+}</code></pre>
+<p>只有通过插入可见性检查、且没有被可见的删除操作删除的记录，才返回：</p>
+<pre data-language="cpp"><code>if (!delete_visible) {
+    return record;
+}</code></pre>
+<p><strong>因此，HuaDB 中的 MVCC 可见性判断实际位于 <code>TableScan::GetNextRecord()</code>，而不是 LockManager 中。</strong></p>
+<h1>十、HuaDB 到底怎么知道应该锁住哪一条记录？</h1>
+<p>这是 HuaDB 与之前 V9 教学可视化实现最明显的区别之一。</p>
+<p>之前的 V9 使用逻辑资源 <code>account:101</code>，在扫描前便可以构造记录锁请求。</p>
+<p>但是 HuaDB 使用的是：</p>
+<pre data-language="cpp"><code>struct Rid {
+    pageid_t page_id_;
+    slotid_t slot_id_;
+};</code></pre>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/common/types.h#L17-L20" target="_blank" rel="noopener">源码：src/common/types.h · L17–20</a></p>
+<p>HuaDB 的记录锁实际通过<strong>表 OID + PageID + SlotID</strong> 标识资源。</p>
+<h2>10.1 UpdateExecutor 获取元组之后才申请记录锁</h2>
+<pre data-language="cpp"><code>while (auto record = children_[0]-&gt;Next()) {
+
+    if (!context_.GetLockManager().LockRow(
+        context_.GetXid(),
+        LockType::X,
+        plan_-&gt;GetTableOid(),
+        record-&gt;GetRid()
+    )) {
+        throw DbException(&quot;Cannot acquire row lock&quot;);
+    }
+
+    // 更新记录
+}</code></pre>
+<p>这个位置极其重要。</p>
+<figure><div class="frame"><strong>SeqScan 返回可见记录</strong><div class="node green"><strong>RID(0,0)  |  101  |  500</strong></div><div class="node "><strong>RID(0,1)  |  102  |  300</strong></div><div class="node "><strong>RID(0,2)  |  103  |  700</strong></div></div><div class="arrow">↓ </div><div class="node blue"><strong>Filter：id = 101</strong></div><div class="arrow">↓ </div><div class="node green"><strong>(101, 500) · RID(0,0)</strong></div><div class="arrow">↓ </div><div class="node "><strong>UpdateExecutor::Next()</strong></div><div class="arrow">↓ </div><div class="node gold"><strong>LockManager::LockRow()</strong><small>XID = 1 · LockType = X<br>TableOID · PageID = 0 · SlotID = 0</small></div></figure>
+<p>所以 HuaDB 的执行过程是：</p>
+<p><strong>先扫描并判断 MVCC 可见性 → 过滤条件 → 获得目标记录及其 RID → 申请该记录的 X 锁 → 执行修改。</strong></p>
+<p>它不是在优化阶段就已经知道所有需要加锁的记录。</p>
+<h1>十一、封锁调度器内部具体做了什么？</h1>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/transaction/lock_manager.cpp#L19-L32" target="_blank" rel="noopener">src/transaction/lock_manager.cpp · L19–32</a></p>
+<h2>11.1 实际锁表数据结构</h2>
+<pre data-language="cpp"><code>std::unordered_map&lt;
+    oid_t,
+    std::unordered_map&lt;xid_t, LockType&gt;
+&gt; table_locks_;</code></pre>
+<pre data-language="cpp"><code>std::map&lt;
+    std::tuple&lt;oid_t, pageid_t, slotid_t&gt;,
+    std::unordered_map&lt;xid_t, LockType&gt;
+&gt; row_locks_;</code></pre>
+<p>假设 T1 已经获得记录101的排他锁，那么 <code>row_locks_</code> 内部可以抽象为：</p>
+<div class="tablewrap"><table><thead><tr><th>TableOID</th><th style="text-align:right">PageID</th><th style="text-align:right">SlotID</th><th>持有事务</th><th>锁模式</th></tr></thead><tbody><tr><td>account_oid</td><td style="text-align:right">0</td><td style="text-align:right">0</td><td>T1</td><td>X</td></tr></tbody></table></div>
+<h2>11.2 LockRow() 完整核心实现</h2>
+<pre data-language="cpp"><code>bool LockManager::LockRow(
+    xid_t xid,
+    LockType lock_type,
+    oid_t oid,
+    Rid rid
+) {
+    const auto key = std::make_tuple(
+        oid,
+        rid.page_id_,
+        rid.slot_id_
+    );
+
+    auto &amp;locks = row_locks_[key];
+
+    auto self = locks.find(xid);
+
+    const LockType requested =
+        (self == locks.end())
+            ? lock_type
+            : Upgrade(self-&gt;second, lock_type);
+
+    for (const auto &amp;[other_xid, other_type] : locks) {
+
+        if (other_xid != xid &amp;&amp;
+            !Compatible(requested, other_type)) {
+
+            return false;
+        }
+    }
+
+    locks[xid] = requested;
+
+    return true;
+}</code></pre>
+<p>可以看到，它主要完成四件事：</p>
+<ol><li>根据 OID 和 RID 定位资源。</li><li>查询该资源已有的锁。</li><li>遍历其他事务持有的锁，进行相容性判断。</li><li>如果相容，就把当前事务及锁类型写入锁表。</li></ol>
+<h2>11.3 Compatible()：课件中的锁相容矩阵</h2>
+<pre data-language="cpp"><code>bool LockManager::Compatible(
+    LockType type_a,
+    LockType type_b
+) const {
+
+    switch (type_a) {
+
+        case LockType::IS:
+            return type_b != LockType::X;
+
+        case LockType::IX:
+            return type_b == LockType::IS ||
+                   type_b == LockType::IX;
+
+        case LockType::S:
+            return type_b == LockType::IS ||
+                   type_b == LockType::S;
+
+        case LockType::SIX:
+            return type_b == LockType::IS;
+
+        case LockType::X:
+            return false;
+    }
+
+    return false;
+}</code></pre>
+<p>下面的交互矩阵按照这个函数的判断规则计算。</p>
+<figure id="matrix"><h3>HuaDB LockManager::Compatible()</h3><div class="pair"><label>其他事务已持有的锁<select id="held"></select></label><label>当前事务请求的锁<select id="requested"></select></label></div><div id="matrixTable"></div><div id="matrixResult" aria-live="polite"></div></figure>
+<h2>11.4 重要发现：当前分支不会等待锁</h2>
+<p>根据上述真实源码：</p>
+<pre data-language="cpp"><code>if (other_xid != xid &amp;&amp;
+    !Compatible(requested, other_type)) {
+
+    return false;
+}</code></pre>
+<p>而 UpdateExecutor 接收到 <code>false</code> 后执行：</p>
+<pre data-language="cpp"><code>throw DbException(&quot;Cannot acquire row lock&quot;);</code></pre>
+<p>所以实际行为是：</p>
+<figure><div class="pair"><div><div class="frame"><strong>之前的完整理论模型</strong><div class="node "><strong>请求发生冲突</strong></div><div class="arrow">↓ </div><div class="node "><strong>进入等待队列</strong></div><div class="arrow">↓ </div><div class="node "><strong>执行器休眠</strong></div><div class="arrow">↓ </div><div class="node "><strong>唤醒后继续执行</strong></div></div></div><div><div class="frame"><strong>HuaDB course-final</strong><div class="node "><strong>请求发生冲突</strong></div><div class="arrow">↓ </div><div class="node "><strong>return false</strong></div><div class="arrow">↓ </div><div class="node "><strong>throw DbException</strong></div><div class="arrow">↓ </div><div class="node red"><strong>当前 SQL 执行失败</strong></div></div></div></div></figure>
+<p>虽然 <code>lock_manager.h</code> 中定义了：</p>
+<pre data-language="cpp"><code>enum class DeadlockType {
+    NONE,
+    WAIT_DIE,
+    WOUND_WAIT,
+    DETECTION
+};</code></pre>
+<p>但是该分支的 <code>LockTable()</code>、<code>LockRow()</code> 并没有使用这些策略进行等待、事务年龄判断或死锁检测。</p>
+<p><code>SetDeadLockType()</code> 仅设置成员变量：</p>
+<pre data-language="cpp"><code>void LockManager::SetDeadLockType(
+    DeadlockType deadlock_type
+) {
+    deadlock_type_ = deadlock_type;
+}</code></pre>
+<p>因此，不能因为存在枚举定义，就认为这些并发控制算法已经实现。</p>
+<h1>十二、获得 X 锁后，UPDATE 如何修改实际数据？</h1>
+<p>继续回到：</p>
+<pre data-language="cpp"><code>UpdateExecutor::Next()</code></pre>
+<p>获得锁之后执行：</p>
+<pre data-language="cpp"><code>std::vector&lt;Value&gt; values;
+
+for (const auto &amp;expr : plan_-&gt;update_exprs_) {
+    values.push_back(expr-&gt;Evaluate(record));
+}
+
+auto new_record =
+    std::make_shared&lt;Record&gt;(std::move(values));
+
+table_-&gt;UpdateRecord(
+    record-&gt;GetRid(),
+    context_.GetXid(),
+    context_.GetCid(),
+    new_record,
+    true
+);</code></pre>
+<p>此时输入为：</p>
+<pre data-language="text"><code>旧记录：(101, 500)
+更新表达式：balance - 100
+事务 XID：1</code></pre>
+<p>计算结果：</p>
+<pre data-language="text"><code>新记录：(101, 400)</code></pre>
+<h2>12.1 Table::UpdateRecord()</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table.cpp#L110-L113" target="_blank" rel="noopener">src/table/table.cpp · L110–113</a></p>
+<pre data-language="cpp"><code>Rid Table::UpdateRecord(
+    const Rid &amp;rid,
+    xid_t xid,
+    cid_t cid,
+    std::shared_ptr&lt;Record&gt; record,
+    bool write_log
+) {
+    DeleteRecord(rid, xid, write_log);
+
+    return InsertRecord(
+        std::move(record),
+        xid,
+        cid,
+        write_log
+    );
+}</code></pre>
+<p><strong>HuaDB 的 UPDATE 不是直接覆盖旧记录，而是逻辑删除旧版本，再插入新版本。</strong></p>
+<h2>12.2 Table::DeleteRecord()</h2>
+<pre data-language="cpp"><code>auto page = buffer_pool_.GetPage(
+    db_oid_,
+    oid_,
+    rid.page_id_
+);
+
+TablePage table_page(page);
+
+lsn_t delete_lsn = NULL_LSN;
+
+if (write_log) {
+
+    delete_lsn = log_manager_.AppendDeleteLog(
+        xid,
+        oid_,
+        rid.page_id_,
+        rid.slot_id_
+    );
+}
+
+table_page.DeleteRecord(rid.slot_id_, xid);
+
+if (delete_lsn != NULL_LSN) {
+    table_page.SetPageLSN(delete_lsn);
+}</code></pre>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table.cpp#L93-L108" target="_blank" rel="noopener">源码位置 · L93–108</a></p>
+<p>进入 <code>TablePage::DeleteRecord()</code>：</p>
+<pre data-language="cpp"><code>Record record;
+
+record.DeserializeHeaderFrom(
+    page_data_ + slots_[slot_id].offset_
+);
+
+record.SetXmax(xid);
+
+record.SetDeleted(false);
+
+record.SerializeHeaderTo(
+    page_data_ + slots_[slot_id].offset_
+);
+
+page_-&gt;SetDirty();</code></pre>
+<p>普通 MVCC 删除不是真的移除记录，而是设置 <code>xmax</code>，使其他事务仍有可能根据快照读到旧版本。</p>
+<h2>12.3 Table::InsertRecord()</h2>
+<p>新记录被设置版本信息：</p>
+<pre data-language="cpp"><code>record-&gt;SetDeleted(false);
+record-&gt;SetXmin(xid);
+record-&gt;SetXmax(NULL_XID);
+record-&gt;SetCid(cid);</code></pre>
+<p>然后寻找足够的页面空间，生成 INSERT 日志，再调用 <code>TablePage::InsertRecord()</code> 写入页面。</p>
+<figure><div class="frame"><strong>UPDATE 之前 · 旧记录</strong><div class="node "><strong>RID(0,0) · xmin=旧事务 · xmax=NULL</strong><small>101 | 500</small></div></div><div class="arrow">↓ DeleteRecord + InsertRecord</div><div class="frame"><strong>UPDATE 之后 · 两个记录版本</strong><div class="node gold"><strong>旧 RID · xmin=旧事务 · xmax=T1</strong><small>101 | 500</small></div><div class="node green"><strong>新 RID · xmin=T1 · xmax=NULL</strong><small>101 | 400</small></div></div><figcaption>旧版本没有立即消失</figcaption><figcaption>不同事务通过 TableScan 判断版本可见性</figcaption></figure>
+<p>这里不仅串联了物理执行器、封锁调度器、记录管理器、日志管理器、Buffer Pool，还串联了此前学习的 MVCC。</p>
+<h1>十三、多个客户端同时操作时，HuaDB 实际怎么运行？</h1>
+<p>假设客户端 A 与客户端 B 分别发送：</p>
+<div class="pair"><div><strong>客户端 A · T1</strong><pre>BEGIN;
+
+UPDATE account
+SET balance = balance - 100
+WHERE id = 101;
+
+COMMIT;</pre></div><div><strong>客户端 B · T2</strong><pre>BEGIN;
+
+SELECT balance
+FROM account
+WHERE id = 101;
+
+COMMIT;</pre></div></div>
+<p>这里需要特别注意：普通 SELECT 和加锁 SELECT 的行为不同。</p>
+<h2>13.1 普通 SELECT 使用 MVCC</h2>
+<p>普通 SELECT 通过 SeqScanExecutor 取得表级 IS 锁，然后由 TableScan 根据快照进行可见性判断。</p>
+<p>它并不会必然对每一条读取记录申请 S 锁。</p>
+<h2>13.2 SELECT FOR SHARE 使用 LockRowsExecutor</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/lock_rows_executor.cpp" target="_blank" rel="noopener">src/executors/lock_rows_executor.cpp</a></p>
+<p>如果 SELECT 带有加锁子句，Planner 会在计划中添加 <code>LockRowsOperator</code>，随后 ExecutorFactory 创建 <code>LockRowsExecutor</code>。</p>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Record&gt; LockRowsExecutor::Next() {
+
+    auto record = children_[0]-&gt;Next();
+
+    if (!record ||
+        plan_-&gt;GetLockType() == SelectLockType::NOLOCK) {
+
+        return record;
+    }
+
+    const bool update_lock =
+        plan_-&gt;GetLockType() == SelectLockType::UPDATE;
+
+    const LockType table_lock =
+        update_lock ? LockType::IX : LockType::IS;
+
+    const LockType row_lock =
+        update_lock ? LockType::X : LockType::S;
+
+    if (!context_.GetLockManager().LockTable(
+        context_.GetXid(),
+        table_lock,
+        plan_-&gt;GetOid()
+    )) {
+        throw DbException(&quot;Cannot acquire table lock&quot;);
+    }
+
+    if (!context_.GetLockManager().LockRow(
+        context_.GetXid(),
+        row_lock,
+        plan_-&gt;GetOid(),
+        record-&gt;GetRid()
+    )) {
+        throw DbException(&quot;Cannot acquire row lock&quot;);
+    }
+
+    return record;
+}</code></pre>
+<p>也就是说，<strong>并发控制策略已经部分体现在查询计划和算子树的结构中。</strong></p>
+<figure><div class="pair"><div><div class="frame"><strong>普通 SELECT</strong><div class="node "><strong>Projection</strong></div><div class="arrow">↓ </div><div class="node "><strong>Filter</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScan</strong></div><div class="arrow">↓ </div><div class="node green"><strong>TableScan</strong></div><figcaption>通过 TableScan 执行版本可见性判断。</figcaption></div></div><div><div class="frame"><strong>SELECT FOR SHARE</strong><div class="node "><strong>Projection</strong></div><div class="arrow">↓ </div><div class="node gold"><strong>LockRows</strong></div><div class="arrow">↓ </div><div class="node "><strong>Filter</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScan</strong></div><div class="arrow">↓ </div><div class="node green"><strong>TableScan</strong></div><figcaption>在可见性判断基础上，额外通过 LockRows 申请 S 锁。</figcaption></div></div></div></figure>
+<p>下面按照源码规则演示两种不同的执行轨迹。假设 T2 的快照能够看到旧版本，T1 尚未提交，并持有旧版本 RID(0,0) 的 X 锁。</p>
+<figure id="readsim"><div class="mode"><button id="normal" aria-pressed="true">普通 SELECT</button><button id="share" aria-pressed="false">SELECT FOR SHARE</button></div><div id="scene" aria-live="polite"></div><label class="sr" for="pos">步骤</label><input type="range" id="pos" min="0" max="5" value="0"><div class="pair"><button id="prev">上一步</button><button id="next">下一步</button></div><figcaption>根据 course-final 源码推导的教学执行轨迹，并非实际运行仓库得到的并发测试记录。</figcaption></figure>
+<p>锁冲突发生后，显式事务并不会在这里自动回滚整个事务。<code>ExecuteSql()</code> 的异常处理只对自动开启的事务执行自动回滚；显式事务通常仍需客户端发送 ROLLBACK 等命令处理。</p>
+<h1>十四、COMMIT 如何释放锁？</h1>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L473-L481" target="_blank" rel="noopener">DatabaseEngine::Commit() · L473–481</a></p>
+<pre data-language="cpp"><code>void DatabaseEngine::Commit(
+    const Connection &amp;connection
+) {
+    if (!InTransaction(connection)) {
+
+        throw DbException(
+            &quot;There is no transaction in process&quot;
+        );
+
+    } else {
+
+        log_manager_-&gt;AppendCommitLog(
+            xids_[&amp;connection]
+        );
+
+        transaction_manager_-&gt;Commit(
+            xids_[&amp;connection]
+        );
+
+        xids_.erase(&amp;connection);
+    }
+}</code></pre>
+<h2>14.1 LogManager::AppendCommitLog()</h2>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_manager.cpp#L113-L127" target="_blank" rel="noopener">src/log/log_manager.cpp · L113–127</a></p>
+<p>关键代码：</p>
+<pre data-language="cpp"><code>auto log = std::make_shared&lt;CommitLog&gt;(
+    NULL_LSN,
+    xid,
+    att_.at(xid)
+);
+
+const lsn_t lsn =
+    next_lsn_.fetch_add(
+        log-&gt;GetSize(),
+        std::memory_order_relaxed
+    );
+
+log-&gt;SetLSN(lsn);
+
+{
+    std::unique_lock lock(log_buffer_mutex_);
+
+    log_buffer_.push_back(std::move(log));
+}
+
+Flush(lsn);
+
+att_.erase(xid);
+
+return lsn;</code></pre>
+<p>这里能够看到，COMMIT 日志不是简单地追加到内存，还会调用 <code>Flush(lsn)</code> 写出日志。</p>
+<h2>14.2 TransactionManager::Commit()</h2>
+<pre data-language="cpp"><code>void TransactionManager::Commit(xid_t xid) {
+
+    // 省略事务存在性检查
+
+    ReleaseLocks(xid);
+
+    xid2cid_.erase(xid);
+
+    xid2active_set_.erase(xid);
+}</code></pre>
+<p>进一步调用：</p>
+<pre data-language="cpp"><code>void TransactionManager::ReleaseLocks(xid_t xid) {
+    lock_manager_.ReleaseLocks(xid);
+}</code></pre>
+<h2>14.3 LockManager::ReleaseLocks()</h2>
+<p>核心代码：</p>
+<pre data-language="cpp"><code>for (auto table_it = table_locks_.begin();
+     table_it != table_locks_.end();) {
+
+    table_it-&gt;second.erase(xid);
+
+    if (table_it-&gt;second.empty()) {
+        table_it = table_locks_.erase(table_it);
+    } else {
+        ++table_it;
+    }
+}
+
+for (auto row_it = row_locks_.begin();
+     row_it != row_locks_.end();) {
+
+    row_it-&gt;second.erase(xid);
+
+    if (row_it-&gt;second.empty()) {
+        row_it = row_locks_.erase(row_it);
+    } else {
+        ++row_it;
+    }
+}</code></pre>
+<p>这里遍历表锁和记录锁，删除当前事务持有的锁。</p>
+<p>没有等待队列，也没有唤醒等待线程的 <code>notify_one()</code>、<code>notify_all()</code> 等代码。</p>
+<p>完整调用关系：</p>
+<figure><div class="node "><strong>DatabaseEngine::Commit()</strong><small>根据 Connection 找到 XID</small></div><div class="arrow">↓ </div><div class="node gold"><strong>LogManager::AppendCommitLog()</strong><small>生成 COMMIT 日志并调用 Flush</small></div><div class="arrow">↓ </div><div class="node "><strong>TransactionManager::Commit()</strong><small>结束事务、释放锁</small></div><div class="arrow">↓ </div><div class="node green"><strong>LockManager::ReleaseLocks()</strong><small>删除该事务的表锁和记录锁</small></div><div class="arrow">↓ </div><div class="node "><strong>DatabaseEngine::xids_.erase()</strong><small>解除 Connection 与事务的关联</small></div></figure>
+<h1>十五、全部函数调用关系汇总</h1>
+<p>现在把上述内容组合起来，就是 HuaDB 从收到 UPDATE 到事务提交的实际源码调用主线。</p>
+<pre data-language="text"><code>server.cpp
+│
+├── main()
+│   ├── DatabaseEngine::DatabaseEngine()
+│   └── std::thread(client_handler, ...)
+│
+└── client_handler()
+    │
+    └── Connection::SendQuery()
+        │
+        └── DatabaseEngine::ExecuteSql()
+            │
+            ├── PostgresParser::Parse()
+            │
+            ├── Binder::BindStatement()
+            │   └── BindUpdateStatement()
+            │       └── BindBaseTableRef()
+            │
+            ├── Planner::PlanQuery()
+            │   └── PlanUpdate()
+            │
+            ├── Optimizer::Optimize()
+            │   ├── SplitPredicates()
+            │   ├── PushDown()
+            │   └── ReorderJoin()
+            │
+            ├── 创建 ExecutorContext
+            │
+            ├── ExecutorFactory::CreateExecutor()
+            │   └── Build()
+            │       ├── UpdateExecutor
+            │       ├── FilterExecutor
+            │       └── SeqScanExecutor
+            │
+            ├── UpdateExecutor::Init()
+            │   └── FilterExecutor::Init()
+            │       └── SeqScanExecutor::Init()
+            │           ├── LockManager::LockTable()
+            │           ├── 获取事务快照
+            │           └── 创建 TableScan
+            │
+            └── UpdateExecutor::Next()
+                │
+                ├── LockManager::LockTable()
+                │
+                ├── FilterExecutor::Next()
+                │   └── SeqScanExecutor::Next()
+                │       └── TableScan::GetNextRecord()
+                │           ├── BufferPool::GetPage()
+                │           │   └── Disk::ReadPage()
+                │           │       （缓存未命中时）
+                │           ├── TablePage::GetRecord()
+                │           └── MVCC 可见性判断
+                │
+                ├── LockManager::LockRow()
+                │   ├── Upgrade()（已有锁时）
+                │   └── Compatible()
+                │
+                ├── expr-&gt;Evaluate(record)
+                │
+                └── Table::UpdateRecord()
+                    ├── Table::DeleteRecord()
+                    │   ├── BufferPool::GetPage()
+                    │   ├── LogManager::AppendDeleteLog()
+                    │   └── TablePage::DeleteRecord()
+                    │
+                    └── Table::InsertRecord()
+                        ├── 查找可用页面
+                        ├── LogManager::AppendInsertLog()
+                        └── TablePage::InsertRecord()
+
+之后客户端发送 COMMIT
+│
+└── DatabaseEngine::Commit()
+    ├── LogManager::AppendCommitLog()
+    │   └── Flush()
+    ├── TransactionManager::Commit()
+    │   └── ReleaseLocks()
+    │       └── LockManager::ReleaseLocks()
+    └── xids_.erase(&amp;connection)</code></pre>
+<h1>十六、将课件中的知识点对应到 HuaDB 的实际实现</h1>
+<div class="tablewrap"><table><thead><tr><th>理论知识</th><th>实际应用位置</th></tr></thead><tbody><tr><td>客户端并发</td><td><code>server.cpp</code> 中创建独立线程</td></tr><tr><td>事务上下文</td><td><code>DatabaseEngine::xids_</code></td></tr><tr><td>事务内部命令序号</td><td><code>TransactionManager::GetCidAndIncrement()</code></td></tr><tr><td>查询计划树</td><td><code>Planner::PlanQuery()</code></td></tr><tr><td>查询重写优化</td><td><code>Optimizer::Optimize()</code></td></tr><tr><td>火山模型</td><td>各 Executor 的 <code>Init()</code>、<code>Next()</code></td></tr><tr><td>多粒度封锁</td><td><code>LockTable()</code>、<code>LockRow()</code></td></tr><tr><td>锁相容矩阵</td><td><code>LockManager::Compatible()</code></td></tr><tr><td>锁升级</td><td><code>LockManager::Upgrade()</code></td></tr><tr><td>MVCC 快照</td><td><code>SeqScanExecutor::Init()</code></td></tr><tr><td>版本可见性</td><td><code>TableScan::GetNextRecord()</code></td></tr><tr><td>多版本更新</td><td><code>Table::UpdateRecord()</code></td></tr><tr><td>Halloween 问题防护</td><td>TableScan 中 xmin、CID 的可见性检查</td></tr><tr><td>缓冲池</td><td><code>BufferPool::GetPage()</code></td></tr><tr><td>页面置换</td><td><code>BufferPool::AddToBuffer()</code></td></tr><tr><td>页面组织</td><td><code>TablePage</code></td></tr><tr><td>日志管理</td><td><code>LogManager</code></td></tr><tr><td>ATT、DPT</td><td>LogManager 内部</td></tr><tr><td>WAL 先写约束</td><td><code>BufferPool::FlushPage()</code> 调用 <code>LogManager::FlushPage()</code></td></tr><tr><td>事务提交</td><td><code>DatabaseEngine::Commit()</code></td></tr><tr><td>事务撤销</td><td><code>LogManager::Rollback()</code></td></tr><tr><td>检查点</td><td><code>LogManager::Checkpoint()</code></td></tr><tr><td>故障恢复</td><td><code>LogManager::Recover()</code></td></tr></tbody></table></div>
+<h1>十七、实际源码中发现的实现缺口</h1>
+<p>本次核查发现，<code>course-final</code> 虽然整体具备你图片中的数据库架构，但不能直接认为它完整实现了之前所讲的所有数据库机制。</p>
+<div class="tablewrap"><table><thead><tr><th>功能</th><th>当前分支实际情况</th></tr></thead><tbody><tr><td>多客户端线程</td><td>已实现</td></tr><tr><td>独立执行器及共享服务</td><td>已实现</td></tr><tr><td>SQL 解析、绑定、优化</td><td>已实现</td></tr><tr><td>火山模型</td><td>已实现</td></tr><tr><td>MVCC 记录版本</td><td>已实现基础机制</td></tr><tr><td>表锁、记录锁、锁升级</td><td>已实现</td></tr><tr><td>锁冲突检测</td><td>已实现</td></tr><tr><td>锁等待队列</td><td>未实现</td></tr><tr><td>阻塞与唤醒</td><td>未实现事务锁等待机制</td></tr><tr><td>Wait-die、Wound-wait</td><td>有枚举和配置接口，未接入实际锁冲突处理</td></tr><tr><td>死锁检测</td><td>未在当前 LockManager 中实现</td></tr><tr><td>CREATE INDEX</td><td>函数仍有 <code>Not implemented yet</code> 注释</td></tr><tr><td>IndexScanExecutor</td><td>当前分支的 ExecutorFactory 未提供对应实现</td></tr><tr><td>共享锁表的线程安全</td><td>当前 LockManager 的容器访问未见 Mutex 或 Latch 保护</td></tr></tbody></table></div>
+<p>最后一点尤其值得注意：服务端确实创建了多个线程，但不能因此推断所有共享数据结构均具备完整的线程安全保护。这可能构成真实并行访问时的数据竞争风险。</p>
+<p>我也比较了仓库全部八个分支的 HEAD 提交日期，确认 <code>course-final</code> 是其中最近更新的分支。本次选择该分支，而不是默认的 <code>lab1</code>。以上结论来自固定提交的静态源码审查，没有修改仓库，也没有重新运行并发实验。</p>
+<hr>
+<p>如果你要真正从源码层面掌握整个 HuaDB，我建议优先阅读这八个核心文件，按照调用顺序阅读，而不是按照目录逐个阅读：</p>
+<ol><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/bin/server.cpp" target="_blank" rel="noopener">server.cpp</a> — 多客户端如何进入数据库。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp" target="_blank" rel="noopener">database_engine.cpp</a> — 整个数据库的运行入口。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/executor_context.h" target="_blank" rel="noopener">executor_context.h</a> — 私有执行状态与共享服务之间的桥梁。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/executor_factory.h" target="_blank" rel="noopener">executor_factory.h</a> — 计划树如何变成执行器树。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/update_executor.cpp" target="_blank" rel="noopener">update_executor.cpp</a> — 执行器如何申请锁和更新数据。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table_scan.cpp" target="_blank" rel="noopener">table_scan.cpp</a> — 数据读取与 MVCC。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/transaction/lock_manager.cpp" target="_blank" rel="noopener">lock_manager.cpp</a> — 封锁调度器内部算法。</li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table.cpp" target="_blank" rel="noopener">table.cpp</a> — 将事务操作真正转换为页面与日志操作。</li></ol>
+<p>其中，<strong><code>DatabaseEngine::ExecuteSql()</code>、<code>ExecutorContext</code> 和 <code>UpdateExecutor::Next()</code> 是最重要的三个切入点</strong>。它们分别回答数据库如何组织 SQL 执行、执行器怎样访问共享内核，以及并发控制究竟在执行过程中何时介入。</p></main><aside>归档说明（非原回复正文）：经用户确认允许公开。原回复的正文、代码、章节、表格及链接按会话手工迁移；原生图解改为独立 SVG / HTML 结构，两个交互重建为浏览器原生控件。未进行逐字自动对照或浏览器实测，不承诺像素级一致。</aside><script>const modes=["IS","IX","S","SIX","X"],matrix=[[true,true,true,true,false],[true,true,false,false,false],[true,false,true,false,false],[true,false,false,false,false],[false,false,false,false,false]];
+const $=s=>document.getElementById(s);
+for(const id of ["held","requested"]){for(const m of modes){const o=document.createElement("option");o.value=m;o.textContent=m;$(id).appendChild(o)}$(id).addEventListener("change",drawMatrix)}
+$("held").value="X";$("requested").value="S";
+function drawMatrix(){const h=modes.indexOf($("held").value),r=modes.indexOf($("requested").value),v=matrix[r][h];$("matrixTable").innerHTML='<table class="matrix"><thead><tr><th>已有锁</th>'+modes.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead><tbody>'+matrix.map((row,i)=>'<tr><th>'+modes[i]+'</th>'+row.map((c,j)=>'<td class="'+(c?'yes':'no')+(i===r&&j===h?' picked':'')+'">'+(c?'✓':'×')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';$("matrixResult").innerHTML='<div class="result">Compatible('+modes[r]+', '+modes[h]+')　<strong class="'+(v?'greenText':'')+'">'+String(v)+'</strong></div><p>'+(v?'两种锁相容。在没有其他冲突且完成相应检查的情况下，可以授予锁。':'两种锁不相容。LockRow() 或 LockTable() 遇到该冲突时直接返回 false。')+'</p>'}
+drawMatrix();
+let mode="normal",pos=0;
+const common=[{t:"T1 开始事务",a:"BEGIN",b:"尚未开始",v:false,lock:false,out:"—"},{t:"T1 执行 UPDATE",a:"UPDATE 1",b:"尚未开始",v:true,lock:true,out:"—"},{t:"T2 开始事务",a:"尚未提交",b:"BEGIN",v:true,lock:true,out:"—"},{t:"T2 执行 SeqScan",a:"尚未提交",b:"读取旧版本500",v:true,lock:true,out:"—"}];
+function drawRead(){const normal=mode==="normal",frames=[...common,{t:normal?"返回可见记录":"LockRows 申请 S 锁",a:"尚未提交",b:normal?"Projection":"S 与 X 冲突",v:true,lock:true,out:normal?"500":"false → Exception"},{t:"T1 提交",a:"COMMIT",b:normal?"语句已经完成":"语句已经失败",v:true,lock:false,out:normal?"500":"不会自动恢复"}],f=frames[pos];$("scene").innerHTML='<h3>'+f.t+' <small> '+(pos+1)+'/6</small></h3><div class="pair"><div class="node blue"><strong>T1</strong><small>'+f.a+'</small></div><div class="node green"><strong>T2</strong><small>'+f.b+'</small></div></div><div class="arrow">↓</div><div class="node gold"><strong>LockManager · RID(0,0)</strong><small>'+(f.lock?'T1 持有 X 锁':'无锁持有者')+'</small></div><div class="frame">物理记录版本<div class="pair"><div class="node '+(pos===3?'green':'')+'"><small>'+(f.v?'旧版本 · xmax=T1':'初始版本')+'</small><strong>500</strong></div>'+(f.v?'<div class="node gold"><small>新版本 · xmin=T1</small><strong>400</strong></div>':'')+'</div></div><div class="node '+(!normal&&pos>=4?'red':'green')+'"><small>T2 输出</small><strong>'+f.out+'</strong></div>';$("pos").value=pos;$("prev").disabled=pos===0;$("next").disabled=pos===5;$("normal").setAttribute("aria-pressed",normal);$("share").setAttribute("aria-pressed",!normal)}
+for(const m of ["normal","share"]){$(m).addEventListener("click",()=>{mode=m;pos=0;drawRead()})}
+$("pos").addEventListener("input",e=>{pos=Number(e.target.value);drawRead()});$("prev").addEventListener("click",()=>{pos=Math.max(0,pos-1);drawRead()});$("next").addEventListener("click",()=>{pos=Math.min(5,pos+1);drawRead()});drawRead();</script></body></html>
