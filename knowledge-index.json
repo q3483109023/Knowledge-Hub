@@ -435,5 +435,22 @@
     "summary": "追踪 accept、recv、SendQuery 与 ExecuteSql 的调用关系，解释连接线程如何被 SQL 请求驱动、事务与执行器生命周期及共享内核，保留两处逐步演示。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-socket-thread-execution.html"
+  },
+  {
+    "id": "2026-12-16-huadb-join-algorithms-cost-optimizer",
+    "title": "HuaDB 三种连接算法：源码实现、代价估计与连接顺序优化",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Nested Loop Join",
+      "Sort-Merge Join",
+      "Hash Join",
+      "查询优化",
+      "Greedy",
+      "代价估计"
+    ],
+    "summary": "基于 course-final 源码说明三种物理连接算法、Planner 人工配置、Greedy 基数估计及对照实验，含五处交互演示。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-join-algorithms-cost-optimizer.html"
   }
 ]
