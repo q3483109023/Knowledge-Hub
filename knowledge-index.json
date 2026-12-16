@@ -418,5 +418,22 @@
     "summary": "基于 course-final 固定提交追踪客户端、SQL 处理、执行器上下文、锁管理、MVCC、页面访问与事务提交，保留源码及交互对照。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-runtime-source-code.html"
+  },
+  {
+    "id": "2026-12-16-huadb-socket-thread-execution",
+    "title": "HuaDB 运行时：Socket 通信、客户端线程与 ExecuteSql",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Socket",
+      "多线程",
+      "Connection",
+      "ExecuteSql",
+      "事务",
+      "执行器"
+    ],
+    "summary": "追踪 accept、recv、SendQuery 与 ExecuteSql 的调用关系，解释连接线程如何被 SQL 请求驱动、事务与执行器生命周期及共享内核，保留两处逐步演示。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-socket-thread-execution.html"
   }
 ]
