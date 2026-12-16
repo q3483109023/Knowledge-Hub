@@ -452,5 +452,23 @@
     "summary": "基于 course-final 源码说明三种物理连接算法、Planner 人工配置、Greedy 基数估计及对照实验，含五处交互演示。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-join-algorithms-cost-optimizer.html"
+  },
+  {
+    "id": "2026-12-16-huadb-kernel-mechanisms-call-sites",
+    "title": "HuaDB 内核机制：MVCC、封锁协议、WAL、ARIES 与索引的实现及调用位置",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "MVCC",
+      "封锁协议",
+      "WAL",
+      "ARIES",
+      "B+树",
+      "哈希索引",
+      "数据库内核"
+    ],
+    "summary": "对应 HuaDB course-final 的内核机制实现位置、调用位置和负责模块，区分实际索引缺口与通用索引架构，保留四处交互演示。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-kernel-mechanisms-call-sites.html"
   }
 ]

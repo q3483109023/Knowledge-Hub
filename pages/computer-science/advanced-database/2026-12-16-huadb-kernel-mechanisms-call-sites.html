@@ -1,0 +1,263 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 内核机制：MVCC、封锁协议、WAL、ARIES 与索引的实现及调用位置</title><style>:root{color-scheme:light;--fg:#202b35;--line:#c9d2d9;--blue:#4387ce;--green:#16848d;--gold:#b67f27;--red:#b45353}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:24px 30px 65px;font:16px/1.8 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--fg);background:#fff}nav{border-bottom:1px solid var(--line);padding-bottom:14px;color:#64748b}a{color:#245f9a;overflow-wrap:anywhere}h1{font-size:25px;margin:42px 0 18px;line-height:1.45}h2{font-size:20px;margin:28px 0 12px}h3{font-size:18px}p{margin:12px 0}code{font-family:Consolas,monospace;font-size:.9em;background:#eff3f6;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{background:#f4f6f8;border:1px solid #dce3e8;padding:17px;border-radius:8px;overflow:auto;font:14px/1.6 Consolas,monospace;white-space:pre;tab-size:4}pre code{background:none;padding:0;overflow-wrap:normal}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce3e8;padding:9px;text-align:left;vertical-align:top}th{background:#f1f5f7}.tablewrap{overflow-x:auto;margin:15px 0}figure{margin:20px auto;padding:16px;border:1px solid var(--line);border-radius:9px;max-width:650px;background:#fbfcfd}figure svg{display:block;width:100%;height:auto}.node{text-align:center;border:1px solid #9eacb7;background:#f2f5f7;border-radius:6px;padding:9px 6px;line-height:1.45;overflow-wrap:anywhere}.node strong{font-size:14px}.node small{display:block;font-size:12px;margin-top:4px}.blue{background:#edf4fc!important;border-color:var(--blue)!important}.green{background:#e7f4f0!important;border-color:var(--green)!important}.gold{background:#fcf3e4!important;border-color:var(--gold)!important}.red{background:#fcecea!important;border-color:var(--red)!important}.blueText{color:var(--blue)}.greenText{color:var(--green)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.pair>*{min-width:0}.pair pre{font-size:12px}.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.frame{border:1px solid #9eacb7;padding:10px;border-radius:7px;margin:5px 0}.frame>.node,.frame>.pair,.frame>.nodes{margin-top:8px}.arrow{text-align:center;color:#667b8d;font-size:15px;line-height:1.5;padding:5px}.convert{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center}.bytes{display:flex;margin-top:8px}.bytes span{flex:1;border:1px solid #aab6bf;padding:10px 2px;text-align:center;font-size:12px}figcaption,.caption{color:#63717d;text-align:center;font-size:13px;margin-top:10px}button,select{font:inherit;border:1px solid #a8b5bf;background:#fff;color:inherit;border-radius:6px;padding:7px 10px;cursor:pointer}button[aria-pressed=true]{background:#e7f4f0;border-color:var(--green)}button:disabled{opacity:.4;cursor:default}select{display:block;width:100%}input[type=range]{width:100%;margin:15px 0;accent-color:#16848d}.mode{display:flex;gap:8px;flex-wrap:wrap}.matrix td,.matrix th{text-align:center;padding:9px 4px}.matrix .yes{color:var(--green);background:#e7f4f0}.matrix .no{color:var(--red);background:#fcecea}.matrix .picked{outline:3px solid var(--gold);outline-offset:-3px}.result{margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}aside{border-top:1px solid var(--line);font-size:13px;color:#63717d;margin-top:36px;padding-top:16px}@media(max-width:550px){body{padding:16px}figure{padding:10px}.node strong{font-size:12px}.node small{font-size:11px}.nodes{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{gap:6px}h1{font-size:22px}pre{font-size:12px}}@media print{nav,button,input,select{display:none}body{max-width:none;padding:0}figure,pre{break-inside:avoid}h1,h2{break-after:avoid}}.sim-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sim-head span{color:#64748b;font-size:13px}.interactive .pair button{width:100%}figure svg{max-width:580px;margin:auto;overflow:visible}figure svg text{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}button:focus-visible,input:focus-visible{outline:2px solid #4387ce;outline-offset:2px}.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:9px;align-items:start}.cols>*{min-width:0}.purple{background:#f1eafb!important;border-color:#9874cb!important}.chosen{border-width:2px!important}.node{margin:3px 0}.frame{height:100%}.redText{color:#b45353}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chips span{background:#eef2f5;border:1px solid #c9d2d9;padding:5px 8px;border-radius:4px;font-size:13px}.muted{color:#64748b}.bucket{display:grid;grid-template-columns:62px 20px 1fr;align-items:center;gap:6px;margin:4px 0}.formula{text-align:center;margin:24px 0;font-family:Cambria Math,serif;font-size:21px;display:flex;justify-content:center;align-items:center;gap:8px}.frac{display:inline-flex;flex-direction:column;align-items:center}.frac span:first-child{border-bottom:1px solid;padding:0 8px}.hat{position:relative}.hat:before{content:'^';position:absolute;left:40%;top:-.7em;font-size:.75em}.math{font-family:Cambria Math,serif;font-style:italic}.bar{height:9px;background:#edf1f4;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px}input[type=number]{width:100%;min-width:0;border:1px solid #a8b5bf;padding:7px;border-radius:4px;font:inherit}#decision label{display:block;margin:8px 0}#decision .mode label{margin:0}#decision .pair{margin:12px 0}button[aria-pressed=true]{background:#e7f4f0;border-color:#16848d}figure hr{border:0;border-top:1px solid #dce3e8;margin:16px 0}.candidate{padding:6px 0} @media(max-width:550px){.cols{gap:3px}.cols .frame{padding:4px}.cols .node{padding:5px 2px}.cols .node strong{font-size:10px}.cols .node small{font-size:10px}.formula{font-size:16px}}.callrow{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);gap:5px;align-items:center;margin:9px 0}.callrow>*{min-width:0}.callrow .frame{height:auto}.dashed{border-style:dashed}.big{font-size:28px}.event{display:grid;grid-template-columns:24px 3px minmax(0,1fr) 64px;gap:8px;align-items:center;padding:7px 0;font-size:13px}.eventline{width:3px;height:42px;border-radius:3px}.event small{display:block;color:#64748b;font-size:12px}.eventtag{text-align:right;font-size:11px}.mode{margin:10px 0}#visibility-view,#wal-view,#index-view,#focus-view{margin-top:10px}figure .frame{height:auto}figure label{font-size:14px}figure h3{margin:5px 0 14px} @media(max-width:550px){.callrow{grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr)}.event{grid-template-columns:20px 3px minmax(0,1fr) 53px;gap:5px}.eventtag{font-size:10px}.event small{font-size:11px}.event>div{overflow-wrap:anywhere}}</style></head><body><nav><a href="../../../index.html">返回知识库</a>　高级数据库 · 2026-12-16</nav><main><p>以下以 HuaDB 最终集成分支 <code>course-final</code>（Commit：<code>c42502e</code>）为依据，将数据库机制拆解为三个层次：</p>
+<ul><li><strong>机制实现位置</strong>：算法和数据结构真正在哪里实现。</li><li><strong>机制调用位置</strong>：哪个模块、哪个函数负责触发它。</li><li><strong>组成机制</strong>：一个完整机制需要哪些模块共同参与。</li></ul>
+<p>需要特别注意，MVCC、封锁协议、WAL 和索引并不是 SQL 执行流水线中四个独立的阶段，而是分布在数据库内核中的机制，在查询执行、记录修改、事务管理和故障恢复过程中按需调用。</p>
+<h1>一、数据库内核机制全局架构</h1>
+<figure><div class="node "><strong>DatabaseEngine::ExecuteSql()</strong></div><div class="arrow">↓ </div><div class="node "><strong>Binder / Planner / Optimizer</strong></div><div class="arrow">↓ </div><div class="frame"><strong>物理执行器层</strong><div class="cols" style="--n:3"><div><div class="node blue"><strong>SeqScan</strong></div></div><div><div class="node blue"><strong>Update</strong></div></div><div><div class="node blue"><strong>Delete</strong></div></div></div><div class="cols" style="--n:3"><div><div class="node blue"><strong>Insert</strong></div></div><div><div class="node blue"><strong>LockRows</strong></div></div><div><div class="node blue"><strong>Join / Filter</strong></div></div></div></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node gold"><strong>LockManager</strong><small>封锁协议<br>锁表 / 相容性 / 升级</small></div></div><div><div class="node green"><strong>TransactionManager</strong><small>MVCC 快照<br>XID / CID / 活跃事务</small></div></div></div><div class="arrow">↓ </div><div class="cols" style="--n:3"><div><div class="node green"><strong>TableScan</strong><small>版本可见性</small></div></div><div><div class="node green"><strong>Table</strong><small>版本增删</small></div></div><div><div class="node green"><strong>TablePage</strong><small>页面内记录操作</small></div></div></div><div class="arrow">↓ </div><div class="callrow"><div class="node purple"><strong>LogManager</strong><small>WAL / 恢复 / 回滚</small></div><span class="arrow">→</span><div class="node "><strong>BufferPool</strong><small>页面缓存 / 淘汰 / 刷盘</small></div></div><div class="arrow">↓ </div><div class="node "><strong>Disk · 日志文件 / 数据文件</strong></div><figcaption>模块职责示意图，不代表所有 SQL 必须按照图中顺序调用全部模块。当前集成分支尚未实现可运行的数据库索引访问路径，因此暂不将索引模块画入实际架构。</figcaption></figure>
+<div class="tablewrap"><table><thead><tr><th>核心机制</th><th>主要实现位置</th><th>主要调用位置</th></tr></thead><tbody><tr><td>MVCC</td><td><code>TransactionManager</code>、<code>TableScan</code>、<code>Table</code>、<code>TablePage</code></td><td>扫描算子、修改算子、事务控制函数</td></tr><tr><td>封锁协议</td><td><code>LockManager</code></td><td>扫描算子、修改算子、加锁算子、事务管理器</td></tr><tr><td>WAL</td><td><code>LogManager</code>、<code>LogRecord</code>、<code>BufferPool</code></td><td>记录管理模块、事务控制函数、缓冲池刷盘</td></tr><tr><td>故障恢复</td><td><code>LogManager</code>、各类日志记录的 <code>Redo/Undo</code></td><td>数据库启动、事务回滚</td></tr><tr><td>数据库索引</td><td>当前分支只有部分接口和计划节点声明</td><td>尚无完整实际调用路径</td></tr></tbody></table></div>
+<h1>二、MVCC（多版本并发控制）</h1>
+<h2>2.1 组成机制与负责模块</h2>
+<p>MVCC 不是一个单独的管理器，而是一套分布式的版本管理机制。</p>
+<div class="tablewrap"><table><thead><tr><th>组成机制</th><th>负责模块</th><th>核心函数或数据结构</th></tr></thead><tbody><tr><td>事务编号分配</td><td>TransactionManager</td><td><code>Begin()</code>、<code>next_xid_</code></td></tr><tr><td>命令编号分配</td><td>TransactionManager</td><td><code>GetCidAndIncrement()</code></td></tr><tr><td>活跃事务管理</td><td>TransactionManager</td><td><code>xid2cid_</code></td></tr><tr><td>事务快照生成</td><td>TransactionManager</td><td><code>Begin()</code>、<code>xid2active_set_</code></td></tr><tr><td>获取事务快照</td><td>TransactionManager</td><td><code>GetSnapshot()</code></td></tr><tr><td>获取当前活跃事务</td><td>TransactionManager</td><td><code>GetActiveTransactions()</code></td></tr><tr><td>版本信息存储</td><td>RecordHeader</td><td><code>xmin_</code>、<code>xmax_</code>、<code>cid_</code></td></tr><tr><td>版本创建</td><td>Table</td><td><code>InsertRecord()</code></td></tr><tr><td>版本逻辑删除</td><td>TablePage</td><td><code>DeleteRecord()</code></td></tr><tr><td>多版本更新</td><td>Table</td><td><code>UpdateRecord()</code></td></tr><tr><td>版本可见性判断</td><td>TableScan</td><td><code>GetNextRecord()</code></td></tr><tr><td>Halloween 问题防护</td><td>TableScan</td><td>当前事务的 CID 检查</td></tr><tr><td>撤销未提交版本</td><td>InsertLog、DeleteLog</td><td><code>Undo()</code></td></tr></tbody></table></div>
+<p>源码主要分布在：</p>
+<ul><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/transaction/transaction_manager.cpp" target="_blank" rel="noopener">transaction_manager.cpp</a></li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/record_header.h" target="_blank" rel="noopener">record_header.h</a></li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table_scan.cpp" target="_blank" rel="noopener">table_scan.cpp</a></li><li><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table.cpp" target="_blank" rel="noopener">table.cpp</a></li></ul>
+<h2>2.2 MVCC 机制的调用位置</h2>
+<figure><div class="callrow"><div class="node blue"><strong>BEGIN</strong><small>DatabaseEngine::Begin()</small></div><span class="arrow">→</span><div class="node green"><strong>TransactionManager</strong><small>创建 XID 和事务快照</small></div></div><div class="callrow"><div class="node blue"><strong>执行器初始化</strong><small>SeqScanExecutor::Init()</small></div><span class="arrow">→</span><div class="node green"><strong>TransactionManager</strong><small>获取快照 / 活跃事务集合</small></div></div><div class="callrow"><div class="node blue"><strong>读取记录</strong><small>SeqScanExecutor::Next()</small></div><span class="arrow">→</span><div class="node green"><strong>TableScan</strong><small>根据快照判断版本可见性</small></div></div><div class="callrow"><div class="node blue"><strong>修改记录</strong><small>UpdateExecutor::Next()</small></div><span class="arrow">→</span><div class="node green"><strong>Table / TablePage</strong><small>旧版本标记删除、新版本插入</small></div></div></figure>
+<h3>调用位置 A：事务开始</h3>
+<pre data-language="cpp"><code>DatabaseEngine::Begin()
+    → TransactionManager::Begin()</code></pre>
+<p>此时还没有扫描数据，主要任务是创建事务身份及保存快照。</p>
+<h3>调用位置 B：扫描算子初始化</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/seqscan_executor.cpp#L10-L25" target="_blank" rel="noopener">源码：SeqScanExecutor::Init()</a></p>
+<pre data-language="cpp"><code>if (context_.GetIsolationLevel() ==
+    IsolationLevel::READ_COMMITTED) {
+
+    active_xids_ =
+        context_.GetTransactionManager()
+            .GetActiveTransactions();
+
+} else {
+
+    active_xids_ =
+        context_.GetTransactionManager()
+            .GetSnapshot(context_.GetXid());
+}</code></pre>
+<p>这就是隔离级别影响 MVCC 快照的具体位置。</p>
+<div class="tablewrap"><table><thead><tr><th>隔离级别</th><th>当前源码获取快照的方式</th></tr></thead><tbody><tr><td>READ COMMITTED</td><td>扫描器初始化时获取当前活跃事务集合</td></tr><tr><td>REPEATABLE READ</td><td>使用 BEGIN 时保存的事务快照</td></tr><tr><td>SERIALIZABLE</td><td>同样使用 BEGIN 时保存的事务快照</td></tr></tbody></table></div>
+<p>需要注意，SERIALIZABLE 使用事务级快照并不意味着已经实现了完整的可串行化冲突检测。</p>
+<p>此外，当前实现是在 <code>SeqScanExecutor::Init()</code> 时获取 RC 快照，因此同一条复杂 SQL 中不同扫描器重新初始化时，理论上可能获取不同的活跃事务集合，不能直接等同于严格统一的语句级快照。</p>
+<h3>调用位置 C：实际读取记录</h3>
+<pre data-language="cpp"><code>SeqScanExecutor::Next()
+    → TableScan::GetNextRecord()
+        → BufferPool::GetPage()
+        → TablePage::GetRecord()
+        → MVCC 可见性判断</code></pre>
+<p>输入是物理记录和事务信息，输出是对当前事务可见的 Record 对象。</p>
+<figure><h3>TableScan 版本可见性判断</h3><figcaption>假设 T1 的 XID 为 10，T2 的 XID 为 20，T2 在 T1 开始之后更新记录。</figcaption><div class="mode" id="iso"><button data-v="RC" aria-pressed="false">READ COMMITTED</button><button data-v="RR" aria-pressed="true">REPEATABLE READ</button></div><label><input id="committed" type="checkbox" checked> T2 已提交</label><div id="visibility-view" aria-live="polite"></div><figcaption>根据当前 HuaDB 的 xmin、xmax 和活跃事务集合判断规则计算。假设 T2 尚未回滚，初始版本已提交。</figcaption></figure>
+<h3>调用位置 D：更新记录</h3>
+<pre data-language="cpp"><code>UpdateExecutor::Next()
+    → Table::UpdateRecord()
+        ├── Table::DeleteRecord()
+        └── Table::InsertRecord()</code></pre>
+<figure><div class="node "><strong>原始版本 · RID A</strong><small>101 | 500</small></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node gold"><strong>DeleteRecord()</strong><small>500<br>xmin = T0<br>xmax = T1</small></div></div><div><div class="node green"><strong>InsertRecord()</strong><small>400<br>xmin = T1<br>xmax = NULL</small></div></div></div></figure>
+<p><strong>MVCC 的本质分工：事务管理器提供时间与事务状态信息，记录管理模块维护版本，扫描器决定哪些版本能够返回。</strong></p>
+<hr>
+<h1>三、封锁协议（Locking Protocol）</h1>
+<h2>3.1 组成机制与负责模块</h2>
+<div class="tablewrap"><table><thead><tr><th>组成机制</th><th>实现位置</th><th>核心函数或数据结构</th></tr></thead><tbody><tr><td>锁类型定义</td><td>LockManager</td><td><code>LockType</code></td></tr><tr><td>表级锁表</td><td>LockManager</td><td><code>table_locks_</code></td></tr><tr><td>记录级锁表</td><td>LockManager</td><td><code>row_locks_</code></td></tr><tr><td>锁相容性矩阵</td><td>LockManager</td><td><code>Compatible()</code></td></tr><tr><td>锁升级</td><td>LockManager</td><td><code>Upgrade()</code></td></tr><tr><td>表锁授予</td><td>LockManager</td><td><code>LockTable()</code></td></tr><tr><td>记录锁授予</td><td>LockManager</td><td><code>LockRow()</code></td></tr><tr><td>锁冲突处理</td><td>LockManager</td><td>返回 <code>false</code></td></tr><tr><td>选择申请何种锁</td><td>各物理执行器</td><td><code>Init()</code>、<code>Next()</code></td></tr><tr><td>事务结束时释放锁</td><td>TransactionManager</td><td><code>Commit()</code>、<code>Rollback()</code></td></tr><tr><td>实际删除锁表项</td><td>LockManager</td><td><code>ReleaseLocks()</code></td></tr><tr><td>等待队列</td><td>未实现</td><td>—</td></tr><tr><td>阻塞与唤醒</td><td>未实现</td><td>—</td></tr><tr><td>死锁检测与预防</td><td>仅有类型定义</td><td><code>DeadlockType</code></td></tr></tbody></table></div>
+<p>核心源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/transaction/lock_manager.cpp" target="_blank" rel="noopener">lock_manager.cpp</a></p>
+<h2>3.2 封锁调度器与物理执行器的关系</h2>
+<figure><div class="callrow"><div><div class="node blue"><strong>SeqScanExecutor</strong><small>表级 IS / IX</small></div><div class="node blue"><strong>Update / Delete Executor</strong><small>表级 IX、记录 X</small></div><div class="node blue"><strong>InsertExecutor</strong><small>表级 IX</small></div><div class="node blue"><strong>LockRowsExecutor</strong><small>记录 S / X、意向锁</small></div><div class="node blue"><strong>DatabaseEngine::Lock()</strong><small>显式表锁 S / X</small></div></div><div class="arrow">→</div><div class="frame"><strong>共享 LockManager</strong><div class="node gold"><strong>LockTable()</strong></div><div class="node gold"><strong>LockRow()</strong></div><div class="node gold"><strong>Upgrade()</strong></div><div class="node gold"><strong>Compatible()</strong></div><div class="node gold"><strong>table_locks_</strong></div><div class="node gold"><strong>row_locks_</strong></div><div class="node gold"><strong>ReleaseLocks()</strong></div></div></div></figure>
+<p>所有执行器都通过 <code>ExecutorContext</code> 访问同一个 LockManager。</p>
+<p>执行器不需要自己实现锁相容矩阵，也不需要维护其他事务的锁状态。</p>
+<h2>3.3 不同 SQL 在什么位置申请锁？</h2>
+<div class="tablewrap"><table><thead><tr><th>SQL 类型</th><th>调用者</th><th>调用时机</th><th>锁类型</th></tr></thead><tbody><tr><td>普通 SELECT</td><td><code>SeqScanExecutor::Init()</code></td><td>开始扫描前</td><td>表 IS</td></tr><tr><td>SELECT FOR SHARE</td><td><code>LockRowsExecutor::Next()</code></td><td>获得目标记录后</td><td>表 IS、记录 S</td></tr><tr><td>SELECT FOR UPDATE</td><td><code>LockRowsExecutor::Next()</code></td><td>获得目标记录后</td><td>表 IX、记录 X</td></tr><tr><td>UPDATE</td><td><code>SeqScanExecutor::Init()</code></td><td>开始扫描前</td><td>表 IX</td></tr><tr><td>UPDATE</td><td><code>UpdateExecutor::Next()</code></td><td>获得目标记录后、修改前</td><td>记录 X，另申请表 IX</td></tr><tr><td>DELETE</td><td><code>DeleteExecutor::Next()</code></td><td>删除目标记录前</td><td>表 IX、记录 X</td></tr><tr><td>INSERT</td><td><code>InsertExecutor::Next()</code></td><td>插入记录前</td><td>表 IX</td></tr><tr><td>LOCK TABLE</td><td><code>DatabaseEngine::Lock()</code></td><td>执行显式加锁命令时</td><td>表 S / X</td></tr><tr><td>COMMIT / ROLLBACK</td><td>TransactionManager</td><td>事务结束时</td><td>释放全部锁</td></tr></tbody></table></div>
+<p>特别注意，当前仓库中的 INSERT 执行器只显式申请表级 IX 锁，没有对新插入的 RID 显式申请记录 X 锁。</p>
+<h2>3.4 2PL、Strict 2PL、Strong Strict 2PL 是在哪里实现的？</h2>
+<p>它们并不一定需要分别建立三个类。</p>
+<p><strong>封锁协议是由申请锁的时机、释放锁的时机和冲突处理规则共同构成的。</strong></p>
+<figure><svg viewBox="0 0 350 247" role="img" aria-label="三种封锁协议的锁持有时间示意"><path d="M38 15 V220 H340" stroke="#94a3b8" fill="none"/><text x="5" y="12" font-size="9">锁数量</text><text x="45" y="25" font-size="11" font-weight="bold" fill="#4387ce">2PL</text><path d="M38 75 H75 V60 H115 V45 H155 V35 H185 V50 H225 V65 H265 V75 H330" stroke="#4387ce" stroke-width="2" fill="none"/><text x="45" y="95" font-size="11" font-weight="bold" fill="#16848d">Strict 2PL</text><path d="M38 145 H75 V130 H115 V115 H155 V105 H200 V120 H265 V145 H330" stroke="#16848d" stroke-width="2" fill="none"/><text x="45" y="165" font-size="11" font-weight="bold" fill="#d97706">Strong Strict 2PL</text><path d="M38 215 H75 V200 H115 V185 H155 V175 H265 V215 H330" stroke="#d97706" stroke-width="2" fill="none"/><path d="M265 18 V222" stroke="#94a3b8" stroke-dasharray="4 3"/><text x="265" y="239" font-size="10" text-anchor="middle">COMMIT</text><text x="340" y="239" font-size="10" text-anchor="end">时间</text></svg><figcaption>锁持有时间的概念示意。Strict 2PL 持有 X 锁直到事务结束；Strong Strict 2PL 持有 S、X 锁直到事务结束。</figcaption></figure>
+<div class="tablewrap"><table><thead><tr><th>协议约束</th><th>一般实现方式</th><th>HuaDB 当前情况</th></tr></thead><tbody><tr><td>2PL</td><td>禁止释放锁后继续申请新锁</td><td>当前正常执行路径不主动提前释放事务锁</td></tr><tr><td>Strict 2PL</td><td>X 锁持有至事务结束</td><td>已申请的 X 锁在事务结束时释放</td></tr><tr><td>Strong Strict 2PL</td><td>S、X 锁均持有至事务结束</td><td>已申请的锁采用这种持有方式</td></tr><tr><td>多粒度封锁</td><td>意向锁、表锁、记录锁</td><td>实现了基本机制</td></tr></tbody></table></div>
+<p>但不能因此认定 HuaDB 的全部并发执行满足完整 SS2PL，因为普通快照读不申请记录 S 锁，版本冲突检查也不完整。</p>
+<p>更准确地说，当前源码采用的是 <strong>MVCC 快照读 + 多粒度封锁 + 已申请的事务锁持有至事务结束 + 锁冲突立即报错</strong>。</p>
+<hr>
+<h1>四、WAL（Write-Ahead Logging）</h1>
+<p>WAL 的实现比封锁机制更加分散，因为它需要同时约束记录管理模块、日志管理模块和缓冲池管理模块。</p>
+<h2>4.1 组成机制与负责模块</h2>
+<div class="tablewrap"><table><thead><tr><th>组成机制</th><th>负责模块</th><th>核心函数或数据结构</th></tr></thead><tbody><tr><td>日志格式定义</td><td>LogRecord 及子类</td><td><code>InsertLog</code>、<code>DeleteLog</code> 等</td></tr><tr><td>分配 LSN</td><td>LogManager</td><td><code>next_lsn_</code></td></tr><tr><td>维护事务日志链</td><td>LogManager</td><td><code>att_</code>、<code>prev_lsn</code></td></tr><tr><td>维护活跃事务表 ATT</td><td>LogManager</td><td><code>att_</code></td></tr><tr><td>维护脏页表 DPT</td><td>LogManager</td><td><code>dpt_</code>、<code>SetDirty()</code></td></tr><tr><td>日志缓冲区</td><td>LogManager</td><td><code>log_buffer_</code></td></tr><tr><td>生成 BEGIN 日志</td><td>LogManager</td><td><code>AppendBeginLog()</code></td></tr><tr><td>生成 INSERT 日志</td><td>LogManager</td><td><code>AppendInsertLog()</code></td></tr><tr><td>生成 DELETE 日志</td><td>LogManager</td><td><code>AppendDeleteLog()</code></td></tr><tr><td>生成新页日志</td><td>LogManager</td><td><code>AppendNewPageLog()</code></td></tr><tr><td>生成 COMMIT 日志</td><td>LogManager</td><td><code>AppendCommitLog()</code></td></tr><tr><td>更新 PageLSN</td><td>TablePage</td><td><code>SetPageLSN()</code></td></tr><tr><td>日志刷盘</td><td>LogManager</td><td><code>Flush(lsn)</code></td></tr><tr><td>WAL 先写约束</td><td>BufferPool + LogManager</td><td>两者的 <code>FlushPage()</code></td></tr><tr><td>实际磁盘写入</td><td>Disk</td><td><code>WriteLog()</code>、<code>WritePage()</code></td></tr></tbody></table></div>
+<p>核心源码：<a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_manager.cpp" target="_blank" rel="noopener">log_manager.cpp</a></p>
+<h2>4.2 WAL 机制的三个主要调用位置</h2>
+<figure><div class="callrow"><div class="node blue"><strong>事务管理路径</strong><small>DatabaseEngine<br>BEGIN / COMMIT / ROLLBACK</small></div><span class="arrow">→</span><div class="frame"><strong>LogManager</strong><div class="node purple"><strong>AppendBeginLog()</strong></div><div class="node purple"><strong>AppendCommitLog()</strong></div><div class="node purple"><strong>AppendRollbackLog()</strong></div></div></div><div class="callrow"><div class="node blue"><strong>记录修改路径</strong><small>Table<br>Insert / Delete / New Page</small></div><span class="arrow">→</span><div class="frame"><strong>LogManager</strong><div class="node purple"><strong>AppendInsertLog()</strong></div><div class="node purple"><strong>AppendDeleteLog()</strong></div><div class="node purple"><strong>AppendNewPageLog()</strong></div></div></div><div class="callrow"><div class="node blue"><strong>页面刷盘路径</strong><small>BufferPool<br>FlushPage()</small></div><span class="arrow">→</span><div class="frame"><strong>LogManager</strong><div class="node purple"><strong>FlushPage()</strong></div><div class="node purple"><strong>Flush(pageLSN)</strong></div></div></div></figure>
+<h3>调用位置 A：记录修改之前</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/table/table.cpp#L76-L90" target="_blank" rel="noopener">源码：Table::InsertRecord()</a></p>
+<pre data-language="cpp"><code>insert_lsn = log_manager_.AppendInsertLog(
+    xid, oid_, page_id, slot_id,
+    page_offset, record_size, raw_record.get()
+);
+
+const auto inserted_slot =
+    table_page-&gt;InsertRecord(record, xid, cid);
+
+table_page-&gt;SetPageLSN(insert_lsn);</code></pre>
+<p>执行顺序为：</p>
+<p>生成日志并放入日志缓冲区 → 修改内存数据页 → 更新 PageLSN。</p>
+<p>此时日志不一定已经刷到磁盘。</p>
+<h3>调用位置 B：脏页写入磁盘之前</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/storage/buffer_pool.cpp#L121-L135" target="_blank" rel="noopener">源码：BufferPool::FlushPage()</a></p>
+<pre data-language="cpp"><code>log_manager_.FlushPage(
+    buffer_entry.table_oid_,
+    buffer_entry.page_id_,
+    table_page-&gt;GetPageLSN()
+);
+
+disk_.WritePage(
+    Disk::GetFilePath(
+        buffer_entry.db_oid_,
+        buffer_entry.table_oid_
+    ),
+    buffer_entry.page_id_,
+    buffer_entry.page_-&gt;GetData()
+);</code></pre>
+<p>这才是 WAL 先写约束真正被强制执行的位置。</p>
+<p><code>LogManager::FlushPage()</code> 内部：</p>
+<pre data-language="cpp"><code>void LogManager::FlushPage(
+    oid_t table_oid,
+    pageid_t page_id,
+    lsn_t page_lsn
+) {
+    Flush(page_lsn);
+
+    dpt_.erase({table_oid, page_id});
+}</code></pre>
+<p>确保与当前数据页修改相关的日志先写出，再允许数据页写出。</p>
+<h3>调用位置 C：事务提交之前</h3>
+<pre data-language="cpp"><code>DatabaseEngine::Commit()
+    → LogManager::AppendCommitLog()
+        → LogManager::Flush(commit_lsn)
+    → TransactionManager::Commit()
+        → LockManager::ReleaseLocks()</code></pre>
+<p>事务提交不要求立即将所有修改的数据页刷盘，但要求提交所依赖的日志先持久化。</p>
+<h2>4.3 WAL 的实际运行过程</h2>
+<p>下面使用一条 UPDATE 展示 HuaDB 的日志生成、页面修改及刷盘过程。</p>
+<figure><div class="sim-head"><strong id="wal-title">BEGIN</strong><span id="wal-count">1/8</span></div><div id="wal-view" aria-live="polite"></div><label class="sr" for="wal-slider">步骤</label><input type="range" id="wal-slider" min="0" max="7" step="1" value="0"><div class="pair"><button id="wal-prev">上一步</button><button id="wal-next">下一步</button></div><figcaption>根据源码构造的教学轨迹。LSN 为示例值，假设两个记录位于同一页且没有触发新页分配；实际 LSN 根据日志记录字节大小分配。</figcaption></figure>
+<p>这里还可以看出 WAL 与缓冲池置换算法的关系：</p>
+<pre data-language="text"><code>BufferPool::AddToBuffer()
+    → buffer_strategy_-&gt;Evict()
+    → BufferPool::FlushPage()
+        → LogManager::FlushPage()
+            → LogManager::Flush(pageLSN)
+                → Disk::WriteLog()
+        → Disk::WritePage()</code></pre>
+<p><strong>LRU、Clock 决定淘汰哪一个页面，WAL 决定这个页面能否安全地写入磁盘。</strong></p>
+<p>两种机制在 <code>BufferPool::FlushPage()</code> 处发生联系。</p>
+<hr>
+<h1>五、ARIES 故障恢复</h1>
+<p>ARIES 使用 WAL 提供的历史修改信息，但 WAL 和 ARIES 并不是同一个算法。</p>
+<h2>5.1 组成机制与负责模块</h2>
+<div class="tablewrap"><table><thead><tr><th>组成机制</th><th>负责模块</th><th>核心函数</th></tr></thead><tbody><tr><td>创建检查点</td><td>LogManager</td><td><code>Checkpoint()</code></td></tr><tr><td>保存 ATT、DPT</td><td>EndCheckpointLog</td><td>日志序列化</td></tr><tr><td>保存检查点位置</td><td>LogManager</td><td>写入 Master Record</td></tr><tr><td>判断异常关闭</td><td>DatabaseEngine</td><td>构造函数</td></tr><tr><td>恢复入口</td><td>LogManager</td><td><code>Recover()</code></td></tr><tr><td>Analysis</td><td>LogManager</td><td><code>Analyze()</code></td></tr><tr><td>Redo 起点计算</td><td>LogManager</td><td><code>Redo()</code></td></tr><tr><td>判断是否重复执行</td><td>各 LogRecord 子类</td><td>比较 PageLSN 和日志 LSN</td></tr><tr><td>执行具体 Redo</td><td>InsertLog、DeleteLog、NewPageLog</td><td><code>Redo()</code></td></tr><tr><td>确定失败事务</td><td>LogManager</td><td><code>Undo()</code></td></tr><tr><td>沿事务日志链撤销</td><td>LogManager</td><td><code>Rollback()</code></td></tr><tr><td>执行具体 Undo</td><td>InsertLog、DeleteLog</td><td><code>Undo()</code></td></tr><tr><td>补偿日志 CLR</td><td>当前实现未包含</td><td>—</td></tr></tbody></table></div>
+<h2>5.2 调用位置</h2>
+<p>ARIES 与 MVCC、封锁协议不同，它的完整恢复流程主要在数据库启动阶段调用，而不是每次 SQL 执行时调用。</p>
+<figure><div class="node "><strong>DatabaseEngine 构造函数</strong></div><div class="arrow">↓ </div><div class="node gold"><strong>normal_shutdown == false</strong></div><div class="arrow">↓ </div><div class="node purple"><strong>LogManager::Recover()</strong></div><div class="arrow">↓ </div><div class="callrow"><div class="node purple"><strong>Analyze()</strong><small>重建 ATT 和 DPT</small></div><div class="arrow">↓ </div><div class="node purple"><strong>Redo()</strong><small>重放需要恢复的页面操作</small></div><div class="arrow">↓ </div><div class="node purple"><strong>Undo()</strong><small>回滚未完成的事务</small></div><span class="arrow">→</span><div class="frame"><strong>具体日志记录</strong><div class="node "><strong>InsertLog</strong></div><div class="node "><strong>DeleteLog</strong></div><div class="node "><strong>NewPageLog</strong></div><div class="node green"><strong>Redo() / Undo()</strong></div></div></div><div class="arrow">↓ </div><div class="node green"><strong>恢复结束，正常提供服务</strong></div></figure>
+<p>实际恢复入口代码非常直接：</p>
+<pre data-language="cpp"><code>void LogManager::Recover() {
+    Analyze();
+    Redo();
+    Undo();
+}</code></pre>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_manager.cpp#L210-L214" target="_blank" rel="noopener">源码：LogManager::Recover()</a></p>
+<h2>5.3 ARIES 与 MVCC 在 Undo 中如何联系？</h2>
+<p>例如一条未提交的 UPDATE 在崩溃前创建了两个版本：</p>
+<figure><figcaption>崩溃前</figcaption><div class="cols" style="--n:2"><div><div class="node gold"><strong>旧版本 A</strong><small>500<br>xmax = T1</small></div><div class="arrow">↓ </div><div class="node purple"><strong>DeleteLog::Undo()</strong></div><div class="arrow">↓ </div><div class="node green"><strong>恢复旧版本</strong><small>500<br>xmax = NULL</small></div></div><div><div class="node gold"><strong>新版本 B</strong><small>400<br>xmin = T1</small></div><div class="arrow">↓ </div><div class="node purple"><strong>InsertLog::Undo()</strong></div><div class="arrow">↓ </div><div class="node "><strong>废弃新版本</strong><small>400<br>deleted = true</small></div></div></div><figcaption>展示两个撤销操作的职责。实际沿 prevLSN 逆序执行，因此先撤销 INSERT，再撤销 DELETE。</figcaption></figure>
+<p>这里正好连接了两种机制：</p>
+<ul><li>ARIES 根据日志确定需要撤销哪些操作。</li><li>MVCC 的记录头信息决定如何让被撤销的版本重新可见或永久不可见。</li></ul>
+<p>当前 HuaDB 采用直接逆向修改页面的方式进行 Undo，并在撤销结束后刷出页面，再记录 ROLLBACK 日志，没有实现标准 ARIES 的 CLR 和 UndoNextLSN 恢复链。因此不能将它等同于完整的 ARIES 实现，尤其是恢复过程中再次崩溃的情况。</p>
+<hr>
+<h1>六、数据库索引机制</h1>
+<p>这一部分必须区分<strong>当前 HuaDB 的实际实现</strong>和<strong>完整数据库通常如何实现</strong>。</p>
+<h2>6.1 HuaDB 当前的索引实现情况</h2>
+<p>我检查了 <code>course-final</code> 的完整源码目录，同时检查了 <code>lab5</code> 分支的索引相关源码路径。</p>
+<p>当前 <code>course-final</code> 中存在：</p>
+<div class="tablewrap"><table><thead><tr><th>模块</th><th>实际情况</th></tr></thead><tbody><tr><td><code>CreateIndexStatement</code></td><td>有语句对象定义</td></tr><tr><td><code>DropIndexStatement</code></td><td>有语句对象定义</td></tr><tr><td><code>DatabaseEngine::CreateIndex()</code></td><td>空实现</td></tr><tr><td><code>DatabaseEngine::DropIndex()</code></td><td>空实现</td></tr><tr><td><code>IndexScanOperator</code></td><td>只有类声明</td></tr><tr><td><code>IndexScanExecutor</code></td><td>未实现</td></tr><tr><td>B+ 树索引管理器</td><td>未发现实现</td></tr><tr><td>静态哈希索引</td><td>未发现实现</td></tr><tr><td>可扩展哈希索引</td><td>未发现实现</td></tr><tr><td>线性哈希索引</td><td>未发现实现</td></tr><tr><td>索引维护与恢复</td><td>未实现对应路径</td></tr></tbody></table></div>
+<p>例如：</p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L452-L461" target="_blank" rel="noopener">源码：DatabaseEngine::CreateIndex()</a></p>
+<pre data-language="cpp"><code>void DatabaseEngine::CreateIndex(
+    const std::string &amp;index_name,
+    const std::string &amp;table_name,
+    const std::vector&lt;std::string&gt; &amp;column_names,
+    ResultWriter &amp;writer
+) {
+    // Not implemented yet
+    WriteOneCell(&quot;CREATE INDEX&quot;, writer);
+}</code></pre>
+<p>Planner 对基础表的计划生成：</p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/planner/planner.cpp#L481-L483" target="_blank" rel="noopener">源码：Planner::PlanBaseTable()</a></p>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Operator&gt;
+Planner::PlanBaseTable(
+    const BaseTableRef &amp;ref,
+    bool has_lock
+) {
+    return std::make_shared&lt;SeqScanOperator&gt;(
+        GetColumnList(ref),
+        ref.oid_,
+        ref.table_,
+        ref.alias_,
+        has_lock
+    );
+}</code></pre>
+<p>因此当前实际执行路径是：</p>
+<figure><div class="cols" style="--n:2"><div><div class="frame"><strong>HuaDB 当前实现</strong><div class="node blue"><strong>SeqScanOperator</strong></div><div class="arrow">↓ </div><div class="node blue"><strong>SeqScanExecutor</strong></div><div class="arrow">↓ </div><div class="node blue"><strong>TableScan</strong></div><figcaption>实际运行</figcaption></div></div><div><div class="frame"><strong>完整索引访问路径</strong><div class="node dashed"><strong>IndexScanOperator</strong></div><div class="arrow">↓ </div><div class="node dashed"><strong>IndexScanExecutor</strong></div><div class="arrow">↓ </div><div class="node dashed"><strong>IndexManager</strong></div><figcaption>尚未实现完整路径</figcaption></div></div></div></figure>
+<p>特别注意，仓库实现了 Hash Join，BufferPool 也使用了哈希映射表，但<strong>哈希连接、缓冲池哈希映射和数据库哈希索引是三个不同的机制</strong>。</p>
+<h1>七、完整数据库中各种索引的实现位置与调用位置</h1>
+<p>下面属于数据库通用架构，用于理解课件中的索引算法，并非声称 HuaDB 已经实现。</p>
+<h2>7.1 各种索引的组成机制</h2>
+<div class="tablewrap"><table><thead><tr><th>索引机制</th><th>一般实现模块</th><th>核心算法</th></tr></thead><tbody><tr><td>B+ 树索引</td><td>BPlusTreeIndex</td><td>查找、插入、分裂、删除、合并</td></tr><tr><td>静态哈希索引</td><td>StaticHashIndex</td><td>哈希寻址、冲突处理</td></tr><tr><td>可扩展哈希索引</td><td>ExtendibleHashIndex</td><td>GD、LD、目录倍增、桶分裂</td></tr><tr><td>线性哈希索引</td><td>LinearHashIndex</td><td>哈希层级、分裂指针、渐进扩容</td></tr><tr><td>位图索引</td><td>BitmapIndex</td><td>位图建立、AND、OR、NOT</td></tr><tr><td>LSM Tree</td><td>LSMTree</td><td>MemTable、SSTable、Flush、Compaction</td></tr><tr><td>空间索引</td><td>RTree 等</td><td>空间搜索、节点分裂、范围查询</td></tr></tbody></table></div>
+<p>这些名称是说明模块职责的概念名称，不是当前 HuaDB 中实际存在的类。</p>
+<p>无论哪一种索引，其外围组成机制基本一致。</p>
+<div class="tablewrap"><table><thead><tr><th>组成机制</th><th>一般负责模块</th></tr></thead><tbody><tr><td>索引元数据</td><td>Catalog</td></tr><tr><td>选择索引访问路径</td><td>Optimizer</td></tr><tr><td>创建索引扫描计划节点</td><td>Planner / Optimizer</td></tr><tr><td>组织索引扫描</td><td>IndexScanExecutor</td></tr><tr><td>索引内部查找算法</td><td>对应 Index 实现</td></tr><tr><td>索引节点和桶的存储</td><td>BufferPool、Page、Disk</td></tr><tr><td>索引插入删除</td><td>Index 实现，由修改路径调用</td></tr><tr><td>索引并发保护</td><td>LockManager、索引内部 Latch</td></tr><tr><td>索引持久化与恢复</td><td>LogManager、索引日志或重建机制</td></tr></tbody></table></div>
+<h2>7.2 B+ 树索引</h2>
+<p>以非聚簇 B+ 树索引为例：</p>
+<pre data-language="sql"><code>SELECT balance
+FROM account
+WHERE id = 101;</code></pre>
+<figure><div class="node blue"><strong>IndexScanExecutor</strong></div><div class="arrow">↓ key=101</div><div class="frame"><strong>B+ 树索引实现</strong><div class="node green"><strong>103 | 105</strong></div><svg viewBox="0 0 300 25"><path d="M150 0 V10 H50 V25 M150 10 V25 M150 10 H250 V25" stroke="#94a3b8" fill="none"/></svg><div class="cols" style="--n:3"><div><div class="node green"><strong>101 | 102</strong><small>RID(0,0)</small></div></div><div><div class="node "><strong>103 | 104</strong></div></div><div><div class="node "><strong>105 | 106</strong></div></div></div></div><div class="arrow">↓ </div><div class="node blue"><strong>Executor 根据 RID 访问数据页</strong></div><div class="arrow">↓ </div><div class="frame"><strong>Page 0</strong><div class="cols" style="--n:3"><div><div class="node green"><strong>101 | 500</strong></div></div><div><div class="node "><strong>102 | 300</strong></div></div><div><div class="node "><strong>103 | 700</strong></div></div></div></div></figure>
+<div class="tablewrap"><table><thead><tr><th>组成机制</th><th>负责模块</th><th>调用时机</th></tr></thead><tbody><tr><td>查找叶子节点</td><td>B+ 树</td><td>IndexScan 执行时</td></tr><tr><td>范围扫描</td><td>B+ 树叶子迭代器</td><td>范围查询时</td></tr><tr><td>插入索引项</td><td>B+ 树</td><td>插入记录或更新索引键时</td></tr><tr><td>节点分裂</td><td>B+ 树</td><td>索引节点空间不足时</td></tr><tr><td>删除索引项</td><td>B+ 树</td><td>删除或回收记录版本时</td></tr><tr><td>节点合并或重分配</td><td>B+ 树</td><td>删除导致节点利用率过低时</td></tr><tr><td>节点读取</td><td>BufferPool</td><td>B+ 树访问节点时</td></tr></tbody></table></div>
+<p><strong>B+ 树的查找、分裂、合并是在索引模块内部实现的，不是在 IndexScanExecutor 中重新编写这些算法。</strong></p>
+<p>IndexScanExecutor 主要负责利用索引获取数据。</p>
+<h2>7.3 静态哈希索引、可扩展哈希索引、线性哈希索引</h2>
+<p>三者对外可以具有类似的查找、插入和删除接口，但内部组织算法不同。</p>
+<figure><div class="cols" style="--n:3"><div><div class="frame"><strong>静态哈希</strong><div class="node "><strong>h(key)</strong></div><div class="arrow">↓ </div><div class="node "><strong>Bucket 0</strong></div><div class="arrow">↓ </div><div class="node "><strong>Bucket 1</strong></div><div class="arrow">↓ </div><div class="node "><strong>Bucket 2</strong></div><div class="arrow">↓ </div><div class="node "><strong>Bucket 3</strong></div><figcaption>桶数固定</figcaption></div></div><div><div class="frame"><strong>可扩展哈希</strong><svg viewBox="0 0 108 187" role="img" aria-label="可扩展哈希目录"><text x="54" y="15" font-size="10" text-anchor="middle">GD = 2</text><rect x="4" y="29" width="30" height="23" rx="3" stroke="#4387ce" fill="#edf4fc"/><text x="19" y="44" font-size="10" text-anchor="middle">00</text><rect x="4" y="58" width="30" height="23" rx="3" stroke="#4387ce" fill="#edf4fc"/><text x="19" y="73" font-size="10" text-anchor="middle">01</text><rect x="4" y="87" width="30" height="23" rx="3" stroke="#4387ce" fill="#edf4fc"/><text x="19" y="102" font-size="10" text-anchor="middle">10</text><rect x="4" y="116" width="30" height="23" rx="3" stroke="#4387ce" fill="#edf4fc"/><text x="19" y="131" font-size="10" text-anchor="middle">11</text><rect x="65" y="29" width="39" height="30" rx="3" stroke="#16848d" fill="#e7f4f0"/><text x="84.5" y="41" font-size="10" text-anchor="middle">B0</text><text x="84.5" y="52" font-size="8" text-anchor="middle" fill="#16848d">LD=2</text><rect x="65" y="72" width="39" height="30" rx="3" stroke="#16848d" fill="#e7f4f0"/><text x="84.5" y="84" font-size="10" text-anchor="middle">B1</text><text x="84.5" y="95" font-size="8" text-anchor="middle" fill="#16848d">LD=1</text><rect x="65" y="115" width="39" height="30" rx="3" stroke="#16848d" fill="#e7f4f0"/><text x="84.5" y="127" font-size="10" text-anchor="middle">B2</text><text x="84.5" y="138" font-size="8" text-anchor="middle" fill="#16848d">LD=2</text><path d="M34 40 H65 M34 69 H45 V87 H65 M34 98 H53 V130 H65 M34 127 H58 V87 H65" stroke="#94a3b8" fill="none"/><text x="54" y="180" font-size="10" text-anchor="middle" fill="#16848d">目录动态扩展</text></svg></div></div><div><div class="frame"><strong>线性哈希</strong><figcaption>level = 1</figcaption><div class="node gold"><strong>p → Bucket 0</strong></div><div class="node "><strong>Bucket 1</strong></div><div class="node "><strong>Bucket 2</strong></div><figcaption>分裂指针</figcaption><figcaption>逐桶扩容</figcaption></div></div></div></figure>
+<div class="tablewrap"><table><thead><tr><th>算法组成机制</th><th>实现模块</th><th>外部调用位置</th></tr></thead><tbody><tr><td>静态哈希寻址</td><td>StaticHashIndex</td><td>等值查询、索引插入</td></tr><tr><td>冲突处理</td><td>StaticHashIndex</td><td>插入发生哈希冲突时</td></tr><tr><td>GD、LD 管理</td><td>ExtendibleHashIndex</td><td>桶分裂、目录更新时</td></tr><tr><td>目录倍增</td><td>ExtendibleHashIndex</td><td>满桶且需增加全局深度时</td></tr><tr><td>桶分裂</td><td>ExtendibleHashIndex</td><td>插入触发扩容时</td></tr><tr><td>哈希层级管理</td><td>LinearHashIndex</td><td>扩容阶段切换时</td></tr><tr><td>分裂指针推进</td><td>LinearHashIndex</td><td>达到扩容条件时</td></tr><tr><td>重新分配桶中记录</td><td>对应哈希索引模块</td><td>执行桶分裂时</td></tr></tbody></table></div>
+<p>外部调用者不需要知道目录如何扩展、桶如何分裂。</p>
+<p>例如，InsertExecutor 或记录管理模块调用 <code>Index::Insert(key, rid)</code>，至于是否触发哈希桶分裂，由索引自身内部决定。</p>
+<h1>八、索引究竟会在 SQL 执行的哪些地方被调用？</h1>
+<p>索引存在四条主要的调用路径。</p>
+<figure><h3>索引调用位置对照</h3><div class="mode" id="index-mode"><label><input type="radio" name="index-path" value="select" checked> SELECT</label><label><input type="radio" name="index-path" value="insert" > INSERT</label><label><input type="radio" name="index-path" value="update" > UPDATE</label><label><input type="radio" name="index-path" value="create" > CREATE INDEX</label></div><div id="index-view" aria-live="polite"></div><figcaption>完整数据库的概念调用路径，不是 HuaDB 当前分支的实际调用轨迹。各系统的模块边界与日志生成时机可能不同。</figcaption></figure>
+<hr>
+<h1>九、其他数据库算法的实现位置与调用位置</h1>
+<p>除了你提到的四类机制，还可以将此前学过的其他算法一并放回数据库整体运行架构中。</p>
+<div class="tablewrap"><table><thead><tr><th>算法或机制</th><th>实现位置</th><th>调用位置</th></tr></thead><tbody><tr><td>Nested Loop Join</td><td>NestedLoopJoinExecutor</td><td>父算子调用 <code>Next()</code></td></tr><tr><td>Sort-Merge Join</td><td>OrderByExecutor、MergeJoinExecutor</td><td>父算子调用 <code>Next()</code></td></tr><tr><td>Hash Join</td><td>HashJoinExecutor</td><td><code>Init()</code> 构建、<code>Next()</code> 探测</td></tr><tr><td>Greedy 连接顺序优化</td><td>Optimizer</td><td><code>Optimize()</code></td></tr><tr><td>谓词下推</td><td>Optimizer</td><td><code>Optimize()</code></td></tr><tr><td>火山模型</td><td>Executor 及各子类</td><td>DatabaseEngine 驱动根算子</td></tr><tr><td>内存排序</td><td>OrderByExecutor</td><td>父算子请求结果</td></tr><tr><td>LRU 页面置换</td><td>LRUBufferStrategy</td><td>BufferPool 空间不足</td></tr><tr><td>Clock 页面置换</td><td>ClockBufferStrategy</td><td>BufferPool 空间不足</td></tr><tr><td>堆文件空闲空间查找</td><td>Table</td><td><code>InsertRecord()</code></td></tr><tr><td>槽式页面管理</td><td>TablePage</td><td>记录读取、插入、删除</td></tr><tr><td>ATT、DPT 维护</td><td>LogManager</td><td>生成日志、刷盘、恢复时</td></tr><tr><td>ARIES Analysis</td><td>LogManager</td><td>异常重启</td></tr><tr><td>ARIES Redo</td><td>LogManager、LogRecord</td><td>异常重启</td></tr><tr><td>ARIES Undo</td><td>LogManager、LogRecord</td><td>异常重启</td></tr></tbody></table></div>
+<h1>十、使用一条 UPDATE 串联所有机制</h1>
+<pre data-language="sql"><code>BEGIN;
+
+UPDATE account
+SET balance = balance - 100
+WHERE id = 101;
+
+COMMIT;</code></pre>
+<p>下面是当前 HuaDB 实际源码的调用主线。</p>
+<figure><h3>数据库机制在 SQL 执行过程中的分布</h3><label>选择需要重点观察的机制</label><div class="mode" id="focus-mode"><button data-v="all" aria-pressed="true">全部</button><button data-v="mvcc" aria-pressed="false">MVCC</button><button data-v="lock" aria-pressed="false">封锁协议</button><button data-v="wal" aria-pressed="false">WAL</button><button data-v="query" aria-pressed="false">查询处理</button><button data-v="storage" aria-pressed="false">存储管理</button></div><div id="focus-view"></div><figcaption>点击某个机制，观察它在整个执行过程中何时介入。这里省略重复申请表锁、页面分配等分支，假设目标记录存在、页面空间充足且无锁冲突；数据页刷盘可以在事务执行中或提交后发生。</figcaption></figure>
+<h1>十一、数据库各机制的本质分工</h1>
+<p>最终可以把所有这些知识组织成下面这张表。</p>
+<div class="tablewrap"><table><thead><tr><th>机制</th><th>核心问题</th></tr></thead><tbody><tr><td>Parser</td><td>SQL 的语法结构是什么？</td></tr><tr><td>Binder</td><td>SQL 指向哪些真实表和列？</td></tr><tr><td>Planner</td><td>应该执行哪些操作？</td></tr><tr><td>Optimizer</td><td>哪种执行方案更加合适？</td></tr><tr><td>Executor</td><td>如何组织各算子及内核服务完成操作？</td></tr><tr><td>MVCC</td><td>当前事务能够看见哪个记录版本？</td></tr><tr><td>封锁协议</td><td>当前事务能否获得相应的访问权限？</td></tr><tr><td>索引</td><td>怎样快速定位目标记录？</td></tr><tr><td>Table / TablePage</td><td>怎样读取和修改物理记录？</td></tr><tr><td>BufferPool</td><td>怎样获取、缓存和淘汰页面？</td></tr><tr><td>WAL</td><td>怎样记录修改，约束持久化顺序？</td></tr><tr><td>ARIES</td><td>怎样根据日志恢复正确的数据库状态？</td></tr><tr><td>TransactionManager</td><td>怎样维护事务身份、快照与生命周期？</td></tr><tr><td>Disk</td><td>怎样完成实际持久化读写？</td></tr></tbody></table></div>
+<p><strong>执行器负责组织工作，各个内核模块负责完成具体工作，各种数据库算法则是这些模块内部实现其职责的方法。</strong></p>
+<p>这是理解数据库源码最重要的层次关系。不要把 MVCC、WAL、封锁协议、B+ 树理解成四个依次执行的算子，而要理解为贯穿不同 SQL 操作生命周期的内核机制。</p>
+<p>本次重新核查了 <code>course-final</code> 的事务管理、执行器、记录管理、锁管理、日志管理、缓冲池及索引相关源码。索引部分已明确区分实际实现与通用数据库设计；所有交互演示均为根据源码规则构造的教学模型，未重新编译 HuaDB 或运行并发及故障恢复实验。</p></main><aside>归档说明（非原回复正文）：正文、代码、表格与源码链接按会话原文手工迁移。图解采用独立 HTML/CSS 及内联 SVG 等效重建；四处交互保留隔离级别选择、提交状态切换、WAL 步进、索引路径选择和机制高亮。已检查示例 MVCC 四种组合及交互状态数据。未进行独立逐字自动比对、浏览器实测或像素级比对。</aside><script>const walFrames=[{"t":"BEGIN","logs":[["100","BEGIN"]],"disk":[],"old":"xmax=NULL","fresh":false,"lsn":"旧 LSN","stored":false,"msg":"DatabaseEngine 调用 AppendBeginLog()，建立事务日志链。"},{"t":"生成 DELETE 日志","logs":[["100","BEGIN"],["120","DELETE A"]],"disk":[],"old":"xmax=NULL","fresh":false,"lsn":"旧 LSN","stored":false,"msg":"Table::DeleteRecord() 在修改旧版本之前生成 DELETE 日志。"},{"t":"修改旧记录版本","logs":[["100","BEGIN"],["120","DELETE A"]],"disk":[],"old":"xmax=T1","fresh":false,"lsn":"120","stored":false,"msg":"TablePage 设置旧记录的 xmax，并更新 PageLSN。"},{"t":"生成 INSERT 日志","logs":[["100","BEGIN"],["120","DELETE A"],["160","INSERT B"]],"disk":[],"old":"xmax=T1","fresh":false,"lsn":"120","stored":false,"msg":"Table::InsertRecord() 将新记录内容及目标位置写入日志缓冲区。"},{"t":"写入新记录版本","logs":[["100","BEGIN"],["120","DELETE A"],["160","INSERT B"]],"disk":[],"old":"xmax=T1","fresh":true,"lsn":"160","stored":false,"msg":"插入新版本400，PageLSN 更新为160。"},{"t":"BufferPool 准备淘汰脏页","logs":[],"disk":[["100","BEGIN"],["120","DELETE A"],["160","INSERT B"]],"old":"xmax=T1","fresh":true,"lsn":"160","stored":false,"msg":"BufferPool 调用 LogManager::FlushPage()，先将日志写至 PageLSN=160。"},{"t":"数据页刷盘","logs":[],"disk":[["100","BEGIN"],["120","DELETE A"],["160","INSERT B"]],"old":"xmax=T1","fresh":true,"lsn":"160","stored":true,"msg":"日志写出后，Disk::WritePage() 才写出修改后的数据页。"},{"t":"COMMIT","logs":[],"disk":[["100","BEGIN"],["120","DELETE A"],["160","INSERT B"],["220","COMMIT"]],"old":"xmax=T1","fresh":true,"lsn":"160","stored":true,"msg":"提交日志写出，随后结束事务并释放锁。"}],ipaths={"select":{"nodes":[["Optimizer","选择索引访问路径"],["IndexScanExecutor","计算搜索键或范围"],["Index::Search()","执行 B+ 树或哈希查找"],["Table / BufferPool","根据 RID 获取数据页"],["MVCC","判断版本可见性"]],"desc":"索引负责定位候选记录，MVCC 负责判断候选记录对当前事务是否可见。"},"insert":{"nodes":[["InsertExecutor","生成待插入的 Record"],["Table::InsertRecord()","写入记录，获得 RID"],["Index::Insert()","插入 key → RID 映射"],["Index 内部算法","必要时分裂节点或扩容"],["LogManager / BufferPool","记录与持久化索引修改"]],"desc":"插入记录之后需要维护相关索引。索引结构是否分裂由索引模块自己决定。"},"update":{"nodes":[["UpdateExecutor","获得目标记录、申请写权限"],["Table::UpdateRecord()","生成新的记录版本"],["索引维护模块","确定受影响的索引项"],["Index 实现","维护新版本的索引入口"],["LogManager / BufferPool","记录与持久化相关修改"]],"desc":"MVCC 下旧版本可能仍被历史快照使用，所以不能无条件立即删除旧版本的索引入口。具体维护方式取决于版本存储和索引设计。"},"create":{"nodes":[["DatabaseEngine","接收 CREATE INDEX"],["Catalog","登记索引元数据"],["索引构建模块","扫描现有数据记录"],["Index 实现","批量构建树或哈希结构"],["BufferPool / LogManager","持久化索引结构"]],"desc":"建立索引时需要将已有记录映射到索引结构。实际系统还要协调建索引期间的并发修改。"}},events=[{"fn":"DatabaseEngine::Begin()","m":"事务管理","s":"开启事务","tag":"mvcc"},{"fn":"TransactionManager::Begin()","m":"MVCC","s":"创建 XID、事务快照","tag":"mvcc"},{"fn":"LogManager::AppendBeginLog()","m":"WAL","s":"创建 BEGIN 日志","tag":"wal"},{"fn":"Planner / Optimizer","m":"查询处理","s":"生成 Update → Filter → SeqScan","tag":"query"},{"fn":"SeqScanExecutor::Init()","m":"封锁协议","s":"申请表级 IX 锁","tag":"lock"},{"fn":"SeqScanExecutor::Init()","m":"MVCC","s":"获取可见性快照","tag":"mvcc"},{"fn":"BufferPool::GetPage()","m":"缓冲池","s":"获取数据页面","tag":"storage"},{"fn":"TablePage::GetRecord()","m":"页面管理","s":"解析物理记录","tag":"storage"},{"fn":"TableScan::GetNextRecord()","m":"MVCC","s":"根据 xmin、xmax、CID 判断可见性","tag":"mvcc"},{"fn":"FilterExecutor::Next()","m":"查询处理","s":"判断 id = 101","tag":"query"},{"fn":"UpdateExecutor → LockRow()","m":"封锁协议","s":"申请目标 RID 的 X 锁","tag":"lock"},{"fn":"UpdateExecutor::Next()","m":"查询处理","s":"计算 500 − 100 = 400","tag":"query"},{"fn":"LogManager::AppendDeleteLog()","m":"WAL","s":"记录旧版本逻辑删除","tag":"wal"},{"fn":"TablePage::DeleteRecord()","m":"MVCC","s":"设置旧版本 xmax","tag":"mvcc"},{"fn":"LogManager::AppendInsertLog()","m":"WAL","s":"记录新版本及其插入位置","tag":"wal"},{"fn":"TablePage::InsertRecord()","m":"MVCC","s":"插入新版本，更新页面及 PageLSN","tag":"mvcc"},{"fn":"LogManager::AppendCommitLog()","m":"WAL","s":"生成并刷出 COMMIT 日志","tag":"wal"},{"fn":"TransactionManager::Commit()","m":"封锁协议","s":"释放事务锁并结束事务","tag":"lock"}];
+function visibility(iso,committed){return {a:iso==="RR"||!committed,b:iso==="RC"&&committed,value:iso==="RC"&&committed?600:500}}
+
+const $=id=>document.getElementById(id);
+const e=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const b=(t,s="",c="")=>'<div class="node '+c+'"><strong>'+e(t)+'</strong>'+(s?'<small>'+e(s).replace(/\n/g,"<br>")+'</small>':'')+'</div>';
+const d=()=>'<div class="arrow">↓</div>';
+const cols=a=>'<div class="cols" style="--n:'+a.length+'">'+a.map(x=>'<div>'+x+'</div>').join("")+'</div>';
+const fr=(t,s)=>'<div class="frame"><strong>'+e(t)+'</strong>'+s+'</div>';
+let iso="RR";
+function drawVisibility(){let c=$("committed").checked,v=visibility(iso,c);$("iso").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===iso));$("visibility-view").innerHTML=b("T1 · XID = 10",iso==="RC"?(c?"Active set 不包含 T2":"Active set 包含 T2"):"BEGIN 快照 · T2 尚未开始","blue")+d()+cols([b("旧版本 A","500\nxmin = 1\nxmax = 20\n"+(v.a?"可见 · 返回记录":"不可见 · 跳过"),v.a?"green chosen":""),b("新版本 B","600\nxmin = 20\nxmax = NULL\n"+(v.b?"可见 · 返回记录":"不可见 · 跳过"),v.b?"green chosen":"")])+'<div class="sim-head"><span>TableScan 返回的余额</span><strong class="greenText big">'+v.value+'</strong></div>';}
+$("iso").querySelectorAll("button").forEach(x=>x.addEventListener("click",()=>{iso=x.dataset.v;drawVisibility()}));$("committed").addEventListener("change",drawVisibility);drawVisibility();
+let wstep=0;
+function drawWal(){const w=walFrames[wstep],lg=(a,empty)=>a.length?a.map(l=>b(l[0]+" · "+l[1],"","purple")).join(""):b(empty);$("wal-title").textContent=w.t;$("wal-count").textContent=(wstep+1)+"/8";$("wal-view").innerHTML=fr("RAM",cols([fr("Log Buffer",lg(w.logs,"已刷出")),fr("BufferPool · Page",b("PageLSN = "+w.lsn,"","green")+b("A · 500",w.old)+(w.fresh?b("B · 400","xmin=T1","green"):""))]))+'<div class="arrow" style="color:#d97706">↓ 日志先于数据页 ↓</div>'+fr("持久化存储",cols([fr("WAL 文件",lg(w.disk,"尚未写出")),fr("数据文件",b(w.stored?"500 / 400":"500",w.stored?"已写出两个版本":"原始页面","green"))]))+'<p>'+e(w.msg)+'</p>';$("wal-slider").value=wstep;$("wal-prev").disabled=wstep===0;$("wal-next").disabled=wstep===7;}
+$("wal-slider").addEventListener("input",x=>{wstep=Number(x.target.value);drawWal()});$("wal-prev").addEventListener("click",()=>{wstep=Math.max(0,wstep-1);drawWal()});$("wal-next").addEventListener("click",()=>{wstep=Math.min(7,wstep+1);drawWal()});drawWal();
+function drawIndex(){const p=ipaths[document.querySelector('input[name="index-path"]:checked').value];$("index-view").innerHTML=p.nodes.map((n,i)=>(i?d():"")+b(n[0],n[1],n[0].includes("Index")||n[0].includes("索引")?"green":"")).join("")+"<p>"+e(p.desc)+"</p>"}
+document.querySelectorAll('input[name="index-path"]').forEach(x=>x.addEventListener("change",drawIndex));drawIndex();
+let focus="all";const colors={mvcc:"#16848d",lock:"#d97706",wal:"#9874cb",query:"#4387ce",storage:"#64748b"};
+function drawFocus(){$("focus-mode").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===focus));$("focus-view").innerHTML=events.map((v,i)=>{let active=focus==="all"||focus===v.tag;return '<div class="event"><span class="muted">'+String(i+1).padStart(2,"0")+'</span><div class="eventline" style="background:'+(active?colors[v.tag]:"#94a3b8")+'"></div><div class="'+(active?"":"muted")+'"><span style="font-weight:'+(focus===v.tag?"600":"400")+'">'+e(v.fn)+'</span><small>'+e(v.s)+'</small></div><span class="eventtag" style="color:'+(active?colors[v.tag]:"#64748b")+'">'+e(v.m)+'</span></div>'}).join("")}
+$("focus-mode").querySelectorAll("button").forEach(x=>x.addEventListener("click",()=>{focus=x.dataset.v;drawFocus()}));drawFocus();
+</script></body></html>
