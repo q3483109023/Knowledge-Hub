@@ -6,5 +6,9 @@
   {
     "path": "pages/computer-science/advanced-database",
     "name": "高级数据库"
+  },
+  {
+    "path": "pages/thinking-and-argumentation",
+    "name": "思维与论证"
   }
 ]

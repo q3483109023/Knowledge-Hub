@@ -539,5 +539,22 @@
     "summary": "从同页并发插入解释事务锁与闩锁不可互替，核查 HuaDB 页面与锁表的同步缺口及日志缓冲区读写闩锁，并比较 Pin 的职责。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-lock-latch-pin.html"
+  },
+  {
+    "id": "2026-12-16-thinking-argumentation-expression",
+    "title": "从观点罗列到关系建模：思维生成、论证检验与语言表达",
+    "category": "思维与论证",
+    "tags": [
+      "论证",
+      "图尔敏模型",
+      "思维模型",
+      "关系建模",
+      "机制分析",
+      "批判性思维",
+      "语言表达"
+    ],
+    "summary": "从观点罗列、关系分析、动态机制到条件决策，区分思想生成、论证检验与语言表达三层系统，保留五层论证交互与结构图。",
+    "date": "2026-12-16",
+    "path": "pages/thinking-and-argumentation/2026-12-16-thinking-argumentation-expression.html"
   }
 ]
