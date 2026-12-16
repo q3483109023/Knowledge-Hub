@@ -470,5 +470,22 @@
     "summary": "对应 HuaDB course-final 的内核机制实现位置、调用位置和负责模块，区分实际索引缺口与通用索引架构，保留四处交互演示。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-kernel-mechanisms-call-sites.html"
+  },
+  {
+    "id": "2026-12-16-aries-mvcc-version-undo",
+    "title": "ARIES 与 MVCC 的协作：多版本 Undo、再次崩溃与 HuaDB 源码分析",
+    "category": "高级数据库",
+    "tags": [
+      "ARIES",
+      "MVCC",
+      "Undo",
+      "CLR",
+      "WAL",
+      "HuaDB",
+      "故障恢复"
+    ],
+    "summary": "区分版本链与事务日志链，覆盖多版本撤销、不可恢复依赖、重复崩溃与 HuaDB 实现及潜在漏洞，含五处交互演示。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-aries-mvcc-version-undo.html"
   }
 ]
