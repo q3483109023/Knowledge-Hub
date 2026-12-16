@@ -521,5 +521,23 @@
     "summary": "区分正常事务回滚保留原有锁与启动时独占恢复，并追踪共享 Undo 实现和内部闩锁，保留五步交互。",
     "date": "2026-12-16",
     "path": "pages/computer-science/advanced-database/2026-12-16-huadb-rollback-aries-locks.html"
+  },
+  {
+    "id": "2026-12-16-huadb-lock-latch-pin",
+    "title": "HuaDB 的 Lock、Latch 与 Pin：事务锁、线程同步及并发插入",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Lock",
+      "Latch",
+      "Pin",
+      "BufferPool",
+      "LockManager",
+      "线程同步",
+      "并发控制"
+    ],
+    "summary": "从同页并发插入解释事务锁与闩锁不可互替，核查 HuaDB 页面与锁表的同步缺口及日志缓冲区读写闩锁，并比较 Pin 的职责。",
+    "date": "2026-12-16",
+    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-lock-latch-pin.html"
   }
 ]
