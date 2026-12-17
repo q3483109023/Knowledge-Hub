@@ -603,5 +603,21 @@
     "summary": "分析平实说理文的词汇搭配、精准动词、抽象层级、认知隐喻、语义构式与语域平衡。",
     "date": "2026-12-17",
     "path": "pages/thinking-and-argumentation/2026-12-17-plain-expressive-reasoning.html"
+  },
+  {
+    "id": "2026-12-17-logical-vs-physical-query-optimization",
+    "title": "逻辑计划优化与物理计划优化的区别",
+    "category": "高级数据库",
+    "tags": [
+      "查询优化",
+      "逻辑计划",
+      "物理计划",
+      "HuaDB",
+      "RBO",
+      "CBO"
+    ],
+    "summary": "对比逻辑优化与物理优化的操作、理论依据及 HuaDB 实现，保留谓词下推与连接算法替换图解。",
+    "date": "2026-12-17",
+    "path": "pages/computer-science/advanced-database/2026-12-17-logical-vs-physical-query-optimization.html"
   }
 ]
