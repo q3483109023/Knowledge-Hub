@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SQL 语法树、逻辑处理顺序与物理计划根节点</title><style>
+:root{color-scheme:light dark;--line:#94a3b855;--muted:#64748b;--surface:#64748b0b;--green:#0d9488;--blue:#3b82f6}*{box-sizing:border-box}body{font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif;margin:0 auto;max-width:850px;padding:24px;color:CanvasText;background:Canvas}nav{font-size:14px;margin-bottom:22px}a{color:var(--blue)}h2{font-size:1.3rem;margin:1.7em 0 .7em}p{margin:1em 0}li{margin:.3em 0}ul{padding-left:1.7em}hr{border:0;border-top:1px solid var(--line);margin:25px 0}pre{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:14px;overflow:auto;font:14px/1.6 ui-monospace,Consolas,monospace}code{font: .9em ui-monospace,Consolas,monospace}p code{background:var(--surface);padding:2px 4px;border-radius:3px}table{border-collapse:collapse;width:100%;margin:1em 0}td,th{border-bottom:1px solid var(--line);text-align:left;padding:9px;vertical-align:top}th{background:var(--surface)}.table-wrap{overflow-x:auto}.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}.card svg{display:block;width:100%;height:auto;max-width:560px;margin:auto}.caption{font-size:.88rem;color:var(--muted);margin:.4em 0 0}.flow{display:grid;gap:4px}.flowrow{display:flex;align-items:center;gap:8px}.num{width:38px;flex-shrink:0;border-radius:7px;color:var(--green);background:#0d948813;text-align:center;font-weight:600;padding:8px}.node{border:1px solid var(--line);border-radius:7px;padding:9px;flex:1}.arrow{color:var(--muted);margin-left:13px;line-height:1.2}.columns{display:grid;grid-template-columns:1fr 1fr;gap:12px}.columns .card{margin:0}.stack{display:grid;gap:3px;text-align:center}.stack .node{padding:7px}.stack .arrow{margin:0}.labelrow{display:flex;justify-content:space-between;align-items:center;gap:8px}.badges{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.badge{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--muted)}.badge.active{background:var(--green);color:white;border-color:var(--green)}.detail{border-radius:8px;padding:12px;background:var(--surface);margin:10px 0}.buttons{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:20px;padding:7px 14px;background:Canvas;color:CanvasText}button.primary{background:var(--green);color:white;border-color:var(--green)}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.reset{margin-left:auto}.green{background:#0d948815;border-color:#0d9488}.stepcode{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:14px;font-weight:600}@media(prefers-color-scheme:dark){:root{--muted:#a0aab8}}@media(max-width:500px){body{padding:14px}.card{padding:10px}td,th{padding:7px 5px;font-size:.88rem}.columns{gap:6px}.columns .card{padding:8px}.columns .node{font-size:.88rem}.buttons button{padding:6px 9px;font-size:.9rem}}@media print{nav,.buttons{display:none}body{max-width:none;padding:0;background:white;color:black}.card,table{break-inside:avoid}}
+</style></head><body><nav><a href="../../../index.html">← 返回知识库</a> · 计算机科学 / 高级数据库</nav><main>
+<p>有顺序，但需要区分三种不同的顺序：</p>
+<ul><li><strong>SQL 语法解析顺序</strong>：Parser 如何识别 SQL 中的语法结构。</li><li><strong>SQL 逻辑处理顺序</strong>：各个子句在语义上的处理先后关系。</li><li><strong>物理计划构造顺序</strong>：Planner 如何根据子句创建算子，并组织成一棵树。</li></ul>
+<p><strong>决定哪个算子是根节点的是 Planner，而不是 Parser。</strong></p>
+<h2>一、Parser 得到的 AST 长什么样？</h2>
+<p>假设客户端提交：</p>
+<pre><code>SELECT department, COUNT(*)
+FROM student
+WHERE age &gt; 20
+GROUP BY department
+HAVING COUNT(*) &gt; 2
+ORDER BY department
+LIMIT 5;</code></pre>
+<p>Parser 根据 SQL 的语法规则生成 AST。</p>
+<div class="card"><svg id="ast" viewBox="0 0 340 323" role="img" aria-label="SelectStmt 各字段"></svg><p class="caption">简化 AST：各个 SQL 子句分别保存在 SelectStmt 的不同字段中，具体表达式还可以继续展开为子树。</p></div>
+<p>注意，此时：</p>
+<ul><li>WHERE 不是 FROM 的父节点。</li><li>GROUP BY 不是 WHERE 的父节点。</li><li>LIMIT 也不是整棵树的根节点。</li></ul>
+<p>它们是 <code>SelectStmt</code> 对象中的不同字段。</p>
+<p><strong>AST 描述的是 SQL 的语法组成结构，而不是执行顺序。</strong></p>
+<hr>
+<h2>二、SQL 的逻辑处理顺序是固定的吗？</h2>
+<p>对于普通 SELECT 查询，各个子句具有相对固定的语义依赖关系。</p>
+<div class="card flow" id="logic"></div>
+<p>例如，SQL 文本中 SELECT 写在 FROM 前面，但其语义上必须先确定数据来源。</p>
+<p>同样：</p>
+<ul><li>WHERE 必须在分组之前筛选原始记录。</li><li>HAVING 针对分组后的结果进行筛选。</li><li>聚合计算需要访问分组中的记录。</li></ul>
+<p>这种顺序由 <strong>SQL 的语义规则</strong>决定，不是 Parser 扫描 SQL 字符串的顺序决定的。</p>
+<p>物理执行不必严格按照这个顺序，只要最终结果符合 SQL 语义即可。</p>
+<hr>
+<h2>三、HuaDB 的 Planner 是怎么知道哪个算子应该作为根节点的？</h2>
+<p>答案是：<strong>程序员在 Planner 中预先编写了计划树的构造规则。</strong></p>
+<p>来看 HuaDB 的 <code>Planner::PlanSelect()</code>。</p>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/lab5/src/planner/planner.cpp">src/planner/planner.cpp</a></p>
+<p>它的构造方式可以概括成下面的伪代码：</p>
+<pre><code>std::shared_ptr&lt;Operator&gt; plan;
+
+// 1. 处理 FROM
+plan = PlanTableRef(*stmt.table_);
+
+// 2. 处理 WHERE
+if (stmt.where_ != nullptr) {
+    plan = 创建FilterOperator(plan);
+}
+
+// 3. 处理聚合、GROUP BY、HAVING
+if (has_agg) {
+    plan = PlanAggregate(...);
+}
+
+// 4. 处理 ORDER BY
+if (存在ORDER_BY) {
+    plan = 创建OrderByOperator(plan);
+}
+
+// 5. 处理 LIMIT
+if (存在LIMIT) {
+    plan = 创建LimitOperator(plan);
+}
+
+// 6. 处理 SELECT 输出列
+plan = 创建ProjectionOperator(plan);
+
+// 7. 处理 DISTINCT 等后续操作
+// ...
+
+return plan;</code></pre>
+<p>最重要的就是这个变量：</p>
+<pre><code>std::shared_ptr&lt;Operator&gt; plan;</code></pre>
+<p><strong>plan 始终指向当前已经构造好的计划树的根节点。</strong></p>
+<p>每创建一个新的上层算子，就把原来的 plan 作为新算子的子节点，再让 plan 指向新算子。</p>
+<hr>
+<h2>四、可视化：根节点是怎么一步一步产生的？</h2>
+<p>考虑一条简单 SQL：</p>
+<pre><code>SELECT name
+FROM student
+WHERE age &gt; 20
+ORDER BY name
+LIMIT 5;</code></pre>
+<p>以下按照 HuaDB Lab5 的 <code>PlanSelect()</code> 构造方式进行演示。</p>
+<div class="card" id="demo"><div class="labelrow"><strong>计划树构造过程</strong><span class="caption" id="counter">1 / 6</span></div><div class="badges" id="badges"></div>
+<svg id="plan-tree" viewBox="0 0 340 350" role="img" aria-label="计划树构造过程"></svg>
+<div class="detail" aria-live="polite"><div class="caption">当前执行的构造逻辑（伪代码）</div><div class="stepcode" id="stepcode"></div><hr style="margin:9px 0"><div id="stepdesc"></div></div>
+<div class="buttons"><button id="prev">上一步</button><button id="next" class="primary">构造下一个算子</button><button id="reset" class="reset" aria-label="重置">↻</button></div></div>
+<p>在每一次创建节点的过程中，都发生了类似这样的操作：</p>
+<pre><code>plan = std::make_shared&lt;FilterOperator&gt;(
+    column_list,
+    std::move(plan),
+    predicate
+);</code></pre>
+<p>原来的 plan 没有消失，而是成为了新节点的子节点。</p>
+<p>因此根节点是随着计划树的构造不断变化的。</p>
+<hr>
+<h2>五、根节点为什么不一定是 LIMIT？</h2>
+<p>这就体现了<strong>逻辑处理顺序与物理计划构造顺序的区别</strong>。</p>
+<p>按照教科书中的常规逻辑处理顺序，LIMIT 位于 SELECT 之后。</p>
+<p>但是 HuaDB 对上面的简单查询，会先构造 LimitOperator，再构造最终的 ProjectionOperator。</p>
+<div class="columns"><div class="card"><div class="caption">一种常见的逻辑算子排列</div><div class="stack" id="logical-stack"></div></div><div class="card"><div class="caption">本例 HuaDB 物理计划</div><div class="stack" id="physical-stack"></div></div></div>
+<p>两种方案对于本例都能得到相同的查询结果。</p>
+<p>但对于更复杂的查询，涉及 DISTINCT、聚合、窗口函数等操作时，不能任意交换算子顺序，必须满足相应的语义条件。</p>
+<p>所以，<strong>根节点并不与某个 SQL 子句固定对应，它取决于具体计划的构造方式以及后续优化结果。</strong></p>
+<hr>
+<h2>六、计划树构造顺序和执行顺序也是相反的吗？</h2>
+<p>需要进一步区分函数调用方向与数据流动方向。</p>
+<div class="card"><svg id="execution" viewBox="0 0 340 300" role="img" aria-label="Next 调用与 Record 返回"></svg></div>
+<div class="table-wrap"><table><thead><tr><th>过程</th><th>方向</th></tr></thead><tbody>
+<tr><td>Planner 构造计划树（本例）</td><td>从叶节点向根节点</td></tr>
+<tr><td>ExecutorFactory 创建执行器树</td><td>从根节点递归访问子树，返回时创建父执行器</td></tr>
+<tr><td>火山模型 Next() 调用</td><td>从根节点向下</td></tr>
+<tr><td>Record 数据返回</td><td>从叶节点向上</td></tr>
+</tbody></table></div>
+<p>其中，排序、聚合等算子可能需要缓存多条甚至全部输入记录之后才能返回结果，所以数据并不总是连续逐条流动。</p>
+<hr>
+<h2>七、总结</h2>
+<div class="table-wrap"><table><thead><tr><th>顺序</th><th>由什么决定</th><th>是否固定</th></tr></thead><tbody>
+<tr><td>SQL 书写顺序</td><td>SQL 语法规则</td><td>子句位置有约束</td></tr>
+<tr><td>Parser 解析过程</td><td>文法规则与解析算法</td><td>由解析器实现决定</td></tr>
+<tr><td>SQL 逻辑处理顺序</td><td>SQL 语义规则</td><td>存在明确的语义依赖</td></tr>
+<tr><td>Planner 构造顺序</td><td>Planner 的程序逻辑</td><td>由数据库实现决定</td></tr>
+<tr><td>优化后的计划结构</td><td>优化规则、统计信息等</td><td>不固定</td></tr>
+<tr><td>物理执行顺序</td><td>最终计划树和执行模型</td><td>根据具体计划确定</td></tr>
+</tbody></table></div>
+<p>可以这样理解：</p>
+<p><strong>Parser 根据语法规则构造 AST，Binder 确定 AST 中各个部分的具体含义，Planner 根据预先编写的规则将各个子句组织成物理计划树，Optimizer 则在保证语义等价的前提下重新组织它。</strong></p>
+<p>AST 的形状并不直接决定物理计划树的形状，这也是同一条 SQL 可以拥有多种执行计划的根本原因。</p>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const rect=(x,y,w,h,fill,stroke,sw=1)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+const tx=(x,y,t,size=12,fill='currentColor',weight=400,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+'" fill="'+fill+'" font-weight="'+weight+'">'+esc(t)+'</text>';
+const line=(d,color='#94a3b8',extra='')=>'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.5" '+extra+'/>';
+const astRows=[["targetList","department, COUNT(*)"],["fromClause","student"],["whereClause","age > 20"],["groupClause","department"],["havingClause","COUNT(*) > 2"],["sortClause","department"],["limitCount","5"]];
+$("ast").innerHTML=rect(100,4,140,34,'#64748b18','#94a3b8')+tx(170,25,'SelectStmt',13,'currentColor',600)+line('M170 38 V49 H15 V300')+astRows.map(([n,v],i)=>line('M15 '+(65+i*38)+' H31')+rect(31,51+i*38,117,28,'#3b82f612','#3b82f6')+tx(89.5,69+i*38,n,11,'#3b82f6')+rect(158,51+i*38,178,28,'#64748b0b','#94a3b8')+tx(247,69+i*38,v,11)).join('');
+const logical=[["FROM / JOIN","确定数据来源"],["WHERE","筛选原始记录"],["GROUP BY","分组并计算聚合值"],["HAVING","筛选分组结果"],["SELECT","计算并选取输出列"],["DISTINCT","去除重复记录"],["ORDER BY","对结果排序"],["LIMIT / OFFSET","限制返回范围"]];
+$("logic").innerHTML=logical.map(([n,s],i)=>'<div class="flowrow"><div class="num">'+(i+1)+'</div><div class="node"><strong>'+n+'</strong><div class="caption">'+s+'</div></div></div>'+(i<7?'<div class="arrow">↓</div>':'')).join('');
+const nodes=[["SeqScanOperator","student"],["FilterOperator","age > 20"],["OrderByOperator","name ASC"],["LimitOperator","5"],["ProjectionOperator","name"]];
+const labels=["初始化","FROM","WHERE","ORDER BY","LIMIT","SELECT"];
+const codes=["shared_ptr<Operator> plan = nullptr;","plan = new SeqScanOperator(student);","plan = new FilterOperator(plan, age > 20);","plan = new OrderByOperator(plan, name);","plan = new LimitOperator(plan, 5);","plan = new ProjectionOperator(plan, name);"];
+const desc=["尚未创建任何算子。","创建第一个算子，plan 指向 SeqScan。","创建 Filter，将原来的 SeqScan 作为子节点。","创建 OrderBy，将 Filter 子树作为子节点。","创建 Limit，将 OrderBy 子树作为子节点。","创建 Projection，将 Limit 子树作为子节点。此时 Projection 成为最终根节点。"];
+let step=0;
+function render(){
+ $("counter").textContent=(step+1)+" / 6";
+ $("badges").innerHTML=labels.map((n,i)=>'<span class="badge'+(i===step?' active':'')+'">'+n+'</span>').join('');
+ if(!step){$("plan-tree").innerHTML=rect(14,20,110,40,'#0d948812','#0d9488')+tx(69,45,'plan',13,'#0d9488',600)+line('M124 40 H175','#94a3b8','stroke-dasharray="4 3"')+tx(216,45,'nullptr',13);}
+ else {$("plan-tree").innerHTML=rect(4,18,65,32,'#0d9488','#0d9488')+tx(36.5,38,'plan',13,'white',600)+line('M69 34 H112 M106 29 L112 34 L106 39','#0d9488')+nodes.slice(0,step).reverse().map(([n,s],i)=>rect(112,10+i*68,221,48,i===0?'#0d94881c':'#64748b12',i===0?'#0d9488':'#94a3b8',i===0?2:1)+tx(222.5,28+i*68,n,12,i===0?'#0d9488':'currentColor',600)+tx(222.5,46+i*68,s,11)+(i<step-1?line('M222 '+(58+i*68)+' V'+(78+i*68))+tx(214,71+i*68,'children_[0]',9,'#94a3b8',400,'end'):'')).join('');}
+ $("stepcode").textContent=codes[step];$("stepdesc").textContent=desc[step];$("prev").disabled=step===0;$("next").disabled=step===5;
+}
+$("prev").addEventListener("click",()=>{step=Math.max(0,step-1);render()});$("next").addEventListener("click",()=>{step=Math.min(5,step+1);render()});$("reset").addEventListener("click",()=>{step=0;render()});render();
+const stack=(arr,green)=>arr.map((n,i)=>'<div class="node'+(green&&i===0?' green':'')+'">'+n+'</div>'+(i<4?'<div class="arrow">↑</div>':'')).join('');
+$("logical-stack").innerHTML=stack(["Limit","OrderBy","Projection","Filter","Scan"],false);
+$("physical-stack").innerHTML=stack(["Projection","Limit","OrderBy","Filter","SeqScan"],true);
+$("execution").innerHTML='<defs><marker id="down6" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L5 3 L0 6" fill="#3b82f6"/></marker><marker id="up6" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L5 3 L0 6" fill="#0d9488"/></marker></defs>'+tx(39,16,'Next() 调用',11,'#3b82f6')+tx(300,16,'Record 返回',11,'#0d9488')+["Projection","Limit","OrderBy","Filter","SeqScan"].map((n,i)=>rect(83,30+i*53,174,35,'#64748b12','#94a3b8')+tx(170,52+i*53,n+'Executor',12,'currentColor',500)+(i<4?line('M130 '+(65+i*53)+' V'+(83+i*53),'#3b82f6','marker-end="url(#down6)"')+line('M210 '+(83+i*53)+' V'+(65+i*53),'#0d9488','marker-end="url(#up6)"'):'')).join('')+line('M39 30 V277','#3b82f6','marker-end="url(#down6)"')+line('M300 277 V30','#0d9488','marker-end="url(#up6)"');
+</script></body></html>

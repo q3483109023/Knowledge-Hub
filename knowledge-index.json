@@ -619,5 +619,24 @@
     "summary": "对比逻辑优化与物理优化的操作、理论依据及 HuaDB 实现，保留谓词下推与连接算法替换图解。",
     "date": "2026-12-17",
     "path": "pages/computer-science/advanced-database/2026-12-17-logical-vs-physical-query-optimization.html"
+  },
+  {
+    "id": "2026-12-18-sql-ast-plan-root-order",
+    "title": "SQL 语法树、逻辑处理顺序与物理计划根节点",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "AST",
+      "Parser",
+      "Binder",
+      "Planner",
+      "SQL逻辑处理顺序",
+      "物理计划",
+      "根节点",
+      "火山模型"
+    ],
+    "summary": "区分 SQL 解析、逻辑处理与 HuaDB 物理计划构造顺序，保留六步计划树根节点构造演示及 Next 调用、Record 返回图示。",
+    "date": "2026-12-18",
+    "path": "pages/computer-science/advanced-database/2026-12-18-sql-ast-plan-root-order.html"
   }
 ]
