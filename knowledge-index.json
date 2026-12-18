@@ -638,5 +638,21 @@
     "summary": "区分 SQL 解析、逻辑处理与 HuaDB 物理计划构造顺序，保留六步计划树根节点构造演示及 Next 调用、Record 返回图示。",
     "date": "2026-12-18",
     "path": "pages/computer-science/advanced-database/query-processing/2026-12-18-sql-ast-plan-root-order.html"
+  },
+  {
+    "id": "2026-12-18-huadb-lab5-query-optimization",
+    "title": "HuaDB Lab5：查询优化的完整运行过程",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Lab5",
+      "查询优化",
+      "谓词下推",
+      "连接重排",
+      "物理执行"
+    ],
+    "summary": "沿三表连接 SQL 追踪 Planner、Optimizer 与 Executor，从谓词拆分、下推、贪心连接重排、列引用重映射到实际 Record 数据流。",
+    "date": "2026-12-18",
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-18-huadb-lab5-query-optimization.html"
   }
 ]
