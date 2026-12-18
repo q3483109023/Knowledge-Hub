@@ -1,0 +1,1674 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB Lab5：查询优化的完整运行过程</title><style>:root{color-scheme:light;--line:#d0d9e1;--blue:#346fa7;--ink:#20313e}*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:24px 30px 60px;font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--ink);background:white}nav{border-bottom:1px solid var(--line);padding-bottom:14px;color:#64748b}a{color:#245f9a}h1{font-size:28px;line-height:1.35}h2{font-size:23px;margin-top:38px;border-top:1px solid var(--line);padding-top:16px}h3{font-size:18px;margin-top:24px}p{margin:12px 0}.listline{margin:4px 0 4px 20px}pre{white-space:pre;overflow:auto;background:#f4f6f8;border:1px solid #dce3e8;padding:15px;border-radius:7px;font:14px/1.6 Consolas,monospace}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce3e8;padding:8px;text-align:left}th{background:#eff4f8}.tablewrap{overflow:auto;margin:8px 0 18px}figure{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:9px;background:#fbfcfd;overflow:auto}.node{border:1px solid #a6bfce;border-radius:6px;background:#edf4fa;text-align:center;padding:7px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.tree{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0}.branches{display:flex;width:100%;gap:8px;position:relative;padding-top:20px}.branches:before{content:"";position:absolute;top:0;left:50%;height:20px;border-left:1px solid #7992a6}.branches>.tree{position:relative}.branches>.tree:before{content:"";position:absolute;top:-10px;left:50%;height:10px;border-left:1px solid #7992a6}.branches>.tree:first-child:not(:only-child):after,.branches>.tree:last-child:not(:only-child):after{content:"";position:absolute;top:-10px;width:50%;border-top:1px solid #7992a6}.branches>.tree:first-child:after{left:50%}.branches>.tree:last-child:after{right:50%}.tree>.node{width:max-content;max-width:100%}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.object,.field{border:1px solid var(--line);background:white;border-radius:6px;padding:10px}.snapshot{white-space:pre-wrap;font-family:Consolas,monospace;font-size:13px}.cards{display:flex;flex-wrap:wrap;gap:8px}.cards>*{flex:1;min-width:120px}.arrow{text-align:center;color:#64748b}.graph,.conversion{display:flex;gap:6px;align-items:center;justify-content:center}.graph>div{text-align:center}.graph small{font-size:11px}.record{display:flex;gap:4px;overflow:auto}.field{min-width:98px;text-align:center;flex:1}.field small,.field strong{display:block}.field small{font-size:11px}.bar{height:8px;background:#e8eff4;margin:4px 0 12px;border-radius:3px}.bar i{display:block;height:100%;background:var(--blue)}.formula{display:flex;align-items:center;justify-content:center;font-size:20px;gap:8px}.frac{display:flex;flex-direction:column;text-align:center}.frac span:first-child{border-bottom:1px solid}.sim,.controls,.tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}.sim span,.caption{color:#64748b;font-size:13px}button,input{font:inherit;border:1px solid #9eb1c0;padding:6px 10px;border-radius:6px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button[aria-pressed=true]{background:#dceef9;border-color:#346fa7}.inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.inputs label{font-size:13px}.inputs input{display:block;width:100%}.output{background:white;border:1px solid var(--line);padding:10px;margin:10px 0}.controls{margin-top:15px}.muted{font-size:13px;color:#64748b}aside{border-top:1px solid var(--line);margin-top:36px;padding-top:12px;color:#64748b;font-size:13px}button:focus-visible,input:focus-visible{outline:2px solid #346fa7;outline-offset:2px}@media(max-width:600px){body{padding:15px}figure{padding:10px}.node{font-size:11px}.pair{grid-template-columns:1fr}.branches{gap:3px}.graph{flex-wrap:wrap}h1{font-size:24px}}@media print{nav,button,input{display:none}figure,pre{break-inside:avoid}body{max-width:none}}</style></head><body><nav><a href="../../../../index.html">返回知识库</a>　高级数据库 · 2026-12-18</nav><main><h1>HuaDB Lab5：查询优化的完整运行过程</h1>
+<p>这次以你的 HuaDB 仓库 lab5 分支 的真实源码为依据，沿着一条三表连接 SQL，从查询计划的创建，到优化器修改计划树，再到执行器读取数据，完整追踪一次运行过程。</p>
+<p>首先需要区分两个问题：</p>
+<p class="listline">- 查询优化器如何决定先连接哪两张表？</p>
+<p class="listline">- 查询规划器如何决定使用哪一种连接算法？</p>
+<p>在 HuaDB 的 Lab5 实现中，这是两个不同的过程，由不同的模块负责。</p>
+<h2>一、查询优化在整个数据库中的位置</h2>
+<p>与之前讲解事务执行的方式一样，这整个流程都由当前客户端的服务线程驱动。</p>
+<p>Optimizer 不是一个独立运行的后台线程，而是当前 SQL 执行过程中创建并调用的一个 C++ 对象。</p>
+<p>它不负责实际执行连接算法，而是修改描述执行方法的数据结构。</p>
+<h3>1. DatabaseEngine 如何调用优化器？</h3>
+<p>源码位置：src/database/database_engine.cpp</p>
+<p>关键代码：</p>
+<pre><code>Planner planner(force_join_);
+auto plan = planner.PlanQuery(*statement);
+
+if (enable_optimizer_) {
+    Optimizer optimizer(
+        *catalog_,
+        join_order_algorithm_,
+        enable_projection_pushdown_
+    );
+
+    plan = optimizer.Optimize(plan);
+}</code></pre>
+<p>这里发生了三件事：</p>
+<p class="listline">1. Planner 根据绑定后的 SQL 生成初始物理计划树。</p>
+<p class="listline">2. 创建 Optimizer 对象，并传入 Catalog、优化配置。</p>
+<p class="listline">3. 将原来的 plan 传入优化器，再接收优化后的 plan。</p>
+<p>注意这行代码：</p>
+<pre><code>plan = optimizer.Optimize(plan);</code></pre>
+<p>输入和输出是同一种类型：</p>
+<pre><code>std::shared_ptr&lt;Operator&gt;</code></pre>
+<p>因此，HuaDB 在这里并没有从逻辑计划转换成物理计划，而是直接对已经生成的物理计划树进行优化。</p>
+<h2>二、优化器接收到的数据到底长什么样？</h2>
+<h3>1. Operator 对象</h3>
+<p>源码位置：src/operators/operator.h</p>
+<pre><code>class Operator {
+public:
+    OperatorType type_;
+
+    std::shared_ptr&lt;ColumnList&gt; column_list_;
+
+    std::vector&lt;std::shared_ptr&lt;Operator&gt;&gt; children_;
+};</code></pre>
+<p>每一个物理计划节点，本质上就是一个 C++ 对象。</p>
+<figure><div class="pair"><div class="object"><div class="snapshot">FilterOperator 对象
+type_FILTER
+
+predicate_orders.amount &gt; 100
+
+column_list_id, cid, amount
+
+children_[0]SeqScanOperator*</div></div><div class="object"><div class="snapshot">SeqScanOperator 对象
+type_SEQSCAN
+
+table_name_orders
+
+column_list_id, cid, amount
+
+children_[]</div></div></div></figure>
+<p>Optimizer 所做的事情，就是：</p>
+<p class="listline">- 创建新的 Operator 对象；</p>
+<p class="listline">- 修改 Operator 对象中的 children_；</p>
+<p class="listline">- 修改谓词表达式 predicate_；</p>
+<p class="listline">- 修改连接条件 join_condition_；</p>
+<p class="listline">- 调整列的位置与表达式引用关系。</p>
+<p>它操作的是内存中的树形对象结构，不是数据库表中的真实记录。</p>
+<h2>三、建立一个具体的运行场景</h2>
+<p>假设数据库中存在三个表。</p>
+<p>orders — 订单表</p>
+<div class="caption">6 条记录</div><div class="tablewrap"><table><thead><tr><th>id</th><th>cid</th><th>amount</th></tr></thead><tbody><tr><td>101</td><td>1</td><td>80</td></tr><tr><td>102</td><td>1</td><td>120</td></tr><tr><td>103</td><td>2</td><td>200</td></tr><tr><td>104</td><td>2</td><td>60</td></tr><tr><td>105</td><td>1</td><td>150</td></tr><tr><td>106</td><td>2</td><td>90</td></tr></tbody></table></div>
+<p>customers — 客户表</p>
+<div class="caption">2 条记录</div><div class="tablewrap"><table><thead><tr><th>id</th><th>name</th><th>rid</th></tr></thead><tbody><tr><td>1</td><td>Alice</td><td>10</td></tr><tr><td>2</td><td>Bob</td><td>20</td></tr></tbody></table></div>
+<p>regions — 地区表</p>
+<div class="caption">4 条记录</div><div class="tablewrap"><table><thead><tr><th>id</th><th>name</th></tr></thead><tbody><tr><td>10</td><td>East</td></tr><tr><td>20</td><td>West</td></tr><tr><td>30</td><td>South</td></tr><tr><td>40</td><td>North</td></tr></tbody></table></div>
+<p>客户端提交：</p>
+<pre><code>SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;</code></pre>
+<p>用户目标：查询金额超过 100 的订单，以及对应的客户姓名和地区。</p>
+<p>接下来，每一个阶段都围绕这条 SQL 展开。</p>
+<h2>四、阶段一：Planner 生成初始物理计划树</h2>
+<h3>1. 函数调用过程</h3>
+<pre><code>DatabaseEngine::ExecuteSql()
+    │
+    ├── Parser.Parse()
+    ├── Binder::BindStatement()
+    │
+    └── Planner::PlanQuery()
+            └── PlanSelect()
+                  ├── PlanTableRef()
+                  │     ├── PlanCrossJoin()
+                  │     └── PlanBaseTable()
+                  ├── 创建 FilterOperator
+                  └── 创建 ProjectionOperator</code></pre>
+<p>源码位置：src/planner/planner.cpp</p>
+<p>因为 SQL 使用的是：</p>
+<pre><code>FROM orders, customers, regions</code></pre>
+<p>Binder 会将其绑定成：</p>
+<pre><code>(orders CROSS JOIN customers)
+              CROSS JOIN regions</code></pre>
+<p>Planner 的 PlanCrossJoin() 进一步生成：</p>
+<pre><code>return std::make_shared&lt;NestedLoopJoinOperator&gt;(
+    GetJoinColumnList(*left, *right),
+    std::move(left),
+    std::move(right),
+    std::make_shared&lt;Const&gt;(Value(true))
+);</code></pre>
+<p>这里连接条件是 true，意味着笛卡尔积。</p>
+<p>随后 PlanSelect() 将整个 WHERE 条件放到一个 FilterOperator 中。</p>
+<h3>2. Planner 的输出</h3>
+<p>Planner 已经决定使用 NestedLoopJoin，但尚未对谓词位置和连接顺序进行优化。</p>
+<figure><div class="tree"><div class="node">Projection</div><div class="branches"><div class="tree"><div class="node">Filter · P1 AND P2 AND P3</div><div class="branches"><div class="tree"><div class="node">NestedLoopJoin · true</div><div class="branches"><div class="tree"><div class="node">NestedLoopJoin · true</div><div class="branches"><div class="tree"><div class="node">SeqScan(orders)</div></div><div class="tree"><div class="node">SeqScan(customers)</div></div></div></div><div class="tree"><div class="node">SeqScan(regions)</div></div></div></div></div></div></div></div></figure>
+<p>如果直接按照这棵计划树执行，则会：</p>
+<p class="listline">1. 计算 orders × customers，得到 12 条记录。</p>
+<p class="listline">2. 将这 12 条记录与 regions 连接，得到 48 条记录。</p>
+<p class="listline">3. 最后使用 WHERE 条件筛选出 3 条记录。</p>
+<p>产生了大量不必要的中间结果。</p>
+<p>现在，这棵树被传入 Optimizer。</p>
+<h2>五、阶段二：Optimizer 的内部结构</h2>
+<p>源码位置：src/optimizer/optimizer.cpp</p>
+<p>整个优化器最核心的入口函数实际上非常简单：</p>
+<pre><code>std::shared_ptr&lt;Operator&gt; Optimizer::Optimize(
+    std::shared_ptr&lt;Operator&gt; plan
+) {
+    plan = SplitPredicates(std::move(plan));
+    plan = PushDown(std::move(plan));
+    plan = ReorderJoin(std::move(plan));
+
+    return plan;
+}</code></pre>
+<figure><div class="flow"><div class="node">输入原始物理计划树</div><div class="arrow">↓</div><div class="node">SplitPredicates()</div><div class="arrow">↓</div><div class="node">谓词规范化与拆分</div><div class="arrow">↓</div><div class="node">PushDown()</div><div class="arrow">↓</div><div class="node">将筛选条件移动到合适的子树</div><div class="arrow">↓</div><div class="node">ReorderJoin()</div><div class="arrow">↓</div><div class="node">根据统计信息重新组织连接顺序</div><div class="arrow">↓</div><div class="node">输出优化后的物理计划树</div></div></figure>
+<p>下面逐个进入这三个函数。</p>
+<h2>六、优化算法一：谓词拆分 SplitPredicates</h2>
+<h3>1. 输入的数据结构</h3>
+<p>FilterOperator 中包含一棵表达式树：</p>
+<figure><div class="tree"><div class="node">AND</div><div class="branches"><div class="tree"><div class="node">AND</div><div class="branches"><div class="tree"><div class="node">orders.cid = customers.id</div></div><div class="tree"><div class="node">customers.rid = regions.id</div></div></div></div><div class="tree"><div class="node">orders.amount &gt; 100</div></div></div></div></figure>
+<p>如果整个表达式始终作为一个整体，优化器很难将不同条件分别移动到对应的表。</p>
+<p>因此需要拆分。</p>
+<h3>2. NormalizePredicate()</h3>
+<p>这个函数首先对谓词进行规范化。</p>
+<p>例如：</p>
+<div class="tablewrap"><table><thead><tr><th>原始表达式</th><th>规范化之后</th></tr></thead><tbody><tr><td>100 &lt; orders.amount</td><td>orders.amount &gt; 100</td></tr><tr><td>NOT (amount &gt; 100)</td><td>amount &lt;= 100</td></tr><tr><td>NOT (A AND B)</td><td>NOT A OR NOT B</td></tr><tr><td>NOT (A OR B)</td><td>NOT A AND NOT B</td></tr></tbody></table></div>
+<p>这里使用了比较运算符反转、德摩根定律等规则。</p>
+<h3>3. FlattenAnd()</h3>
+<p>这个函数递归遍历表达式树，将 AND 连接的条件分离出来。</p>
+<p>关键逻辑：</p>
+<pre><code>if (expr-&gt;GetExprType() == OperatorExpressionType::LOGIC) {
+    auto logic = std::dynamic_pointer_cast&lt;Logic&gt;(expr);
+
+    if (logic-&gt;GetLogicType() == LogicType::AND) {
+        FlattenAnd(expr-&gt;children_[0], predicates);
+        FlattenAnd(expr-&gt;children_[1], predicates);
+        return;
+    }
+}
+
+predicates.push_back(expr);</code></pre>
+<p>执行结束之后，得到一个向量：</p>
+<pre><code>std::vector&lt;std::shared_ptr&lt;OperatorExpression&gt;&gt;
+    predicates;</code></pre>
+<p>其中保存三个表达式对象：</p>
+<figure><div class="cards"><div class="node">predicates[0]orders.cid = customers.id</div><div class="node">predicates[1]customers.rid = regions.id</div><div class="node">predicates[2]orders.amount &gt; 100</div></div></figure>
+<p>注意：仅拆分 AND，不会把 OR 两侧的条件错误地拆成两个独立的 Filter。</p>
+<h3>4. SplitPredicates() 输出</h3>
+<p>原来只有一个 FilterOperator，现在创建三个 FilterOperator，形成一条 Filter 链。</p>
+<figure><div class="pair"><div><div class="node">优化前Filter</div><div class="arrow">↓</div><div class="node">P1 AND P2 AND P3</div><div class="arrow">↓</div><div class="node">Join 子树</div></div><div><div class="node">优化后Filter</div><div class="arrow">↓</div><div class="node">P3：金额 &gt; 100</div><div class="arrow">↓</div><div class="node">Filter</div><div class="arrow">↓</div><div class="node">P2：客户 ↔ 地区</div><div class="arrow">↓</div><div class="node">Filter</div><div class="arrow">↓</div><div class="node">P1：订单 ↔ 客户</div><div class="arrow">↓</div><div class="node">Join 子树</div></div></div></figure>
+<p>此时还没有减少任何实际查询记录。</p>
+<p>谓词拆分只是为下一阶段的谓词下推创造条件。</p>
+<h2>七、优化算法二：谓词下推 PushDown</h2>
+<p>这是 Lab5 中最容易看到优化效果的阶段。</p>
+<h3>1. 优化器如何知道一个 Filter 应该放在哪张表上？</h3>
+<p>调用链：</p>
+<pre><code>Optimizer::PushDown()
+    └── PushDownFilter()
+          ├── CollectReferencedTables()
+          ├── PushDown() 递归处理子树
+          └── PushPredicateToSubtree()</code></pre>
+<p>核心是 CollectReferencedTables()。</p>
+<p>这个函数遍历表达式树，寻找所有的 ColumnValue 对象，然后根据列名提取表名。</p>
+<p>例如：</p>
+<pre><code>orders.amount
+       ↓
+   orders</code></pre>
+<p>对于三个谓词，分别得到：</p>
+<div class="tablewrap"><table><thead><tr><th>谓词</th><th>引用的表集合</th></tr></thead><tbody><tr><td>orders.cid = customers.id</td><td>orders、customers</td></tr><tr><td>customers.rid = regions.id</td><td>customers、regions</td></tr><tr><td>orders.amount &gt; 100</td><td>orders</td></tr></tbody></table></div>
+<p>与此同时，CollectSubtreeTables() 会递归收集连接子树包含的表。</p>
+<p>优化器通过比较两个集合，就能决定谓词应该被移动到哪里。</p>
+<h3>2. 谓词移动的具体过程</h3>
+<figure><div class="sim"><strong>观察谓词下推</strong><span id="push-count">4 / 4</span></div><div id="push-content"></div><div class="controls"><button type="button" data-prev="push">上一步</button><button type="button" data-next="push">执行下一步</button></div></figure>
+<h3>3. PushPredicateToSubtree() 的判断逻辑</h3>
+<p>这一函数的核心机制可以归纳为：</p>
+<figure><div class="node">当前谓词引用的表集合</div><div class="arrow">↓</div><div class="node">判断当前连接节点的左、右子树</div><div class="cards"><div><div class="node">只引用左子树</div><div class="arrow">↓</div><div class="node">递归进入左子树</div></div><div><div class="node">只引用右子树</div><div class="arrow">↓</div><div class="node">递归进入右子树</div></div><div><div class="node">同时引用两侧</div><div class="arrow">↓</div><div class="node">对支持的内连接合并连接条件</div></div><div><div class="node">到达对应 SeqScan</div><div class="arrow">↓</div><div class="node">创建 FilterOperator</div></div></div></figure>
+<p>例如，找到 orders 的 SeqScan 节点之后，实际使用以下形式的代码创建新节点：</p>
+<pre><code>auto mapped = RemapExpression(
+    predicate,
+    plan-&gt;OutputColumns()
+);
+
+plan = std::make_shared&lt;FilterOperator&gt;(
+    std::make_shared&lt;ColumnList&gt;(
+        plan-&gt;OutputColumns()
+    ),
+    plan,
+    std::move(mapped)
+);</code></pre>
+<p>原来的子树：</p>
+<pre><code>SeqScan(orders)</code></pre>
+<p>被替换成：</p>
+<pre><code>Filter(amount &gt; 100)
+    └── SeqScan(orders)</code></pre>
+<p>这里没有执行任何筛选，仅仅是改变了未来筛选操作的执行位置。</p>
+<h3>4. 谓词下推产生的实际效果</h3>
+<p>等到执行器真正运行时，数据流才发生变化。</p>
+<figure><strong>优化前后数据流对比</strong><div class="pair"><div><b>优化前</b><div>orders × customers12 行</div><div class="bar"><i style="width:25%"></i></div><div>再与 regions 做笛卡尔积48 行</div><div class="bar"><i style="width:100%"></i></div><div>WHERE 筛选3 行</div><div class="bar"><i style="width:6.25%"></i></div></div><div><b>谓词下推后</b><div>orders 筛选3 行</div><div class="bar"><i style="width:6.25%"></i></div><div>与 customers 等值连接3 行</div><div class="bar"><i style="width:6.25%"></i></div><div>与 regions 等值连接3 行</div><div class="bar"><i style="width:6.25%"></i></div></div></div></figure>
+<p>条形长度采用相同的行数尺度；中间记录数来自本节示例数据。</p>
+<p>这就是选择下推的实际价值：尽早减少进入连接算子的记录数。</p>
+<h2>八、优化算法三：连接顺序优化 ReorderJoin</h2>
+<p>谓词下推完成后，并不意味着连接顺序已经最优。</p>
+<p>当前的连接顺序仍然是：</p>
+<pre><code>(orders ⋈ customers) ⋈ regions</code></pre>
+<p>但也可以选择：</p>
+<pre><code>(customers ⋈ regions) ⋈ orders</code></pre>
+<p>两个表达式针对本例的内连接查询具有相同的查询语义，但执行代价可能不同。</p>
+<p>现在问题变成：</p>
+<p>优化器还没有读取真正的查询结果，它如何知道哪种连接顺序比较好？</p>
+<p>答案是：读取统计信息，并估算连接结果的基数。</p>
+<h3>1. 统计信息从哪里来？</h3>
+<p>在客户端执行：</p>
+<pre><code>ANALYZE;</code></pre>
+<p>调用过程为：</p>
+<pre><code>DatabaseEngine::ExecuteSql()
+    └── DatabaseEngine::Analyze()
+          ├── TableScan::GetNextRecord()
+          ├── 统计记录数量
+          ├── 统计各列不同值数量
+          ├── Catalog::SetCardinality()
+          └── Catalog::SetDistinct()</code></pre>
+<p>源码位置：DatabaseEngine::Analyze()</p>
+<p>关键代码：</p>
+<pre><code>uint32_t record_count = 0;
+
+std::vector&lt;std::unordered_set&lt;Value&gt;&gt; value_set;
+value_set.resize(columns.size());
+
+while (auto record = scan-&gt;GetNextRecord()) {
+    for (size_t i = 0; i &lt; columns.size(); i++) {
+        value_set[i].insert(
+            record-&gt;GetValue(
+                columns[i].GetColumnIndex()
+            )
+        );
+    }
+
+    record_count++;
+}</code></pre>
+<p>它确实会扫描数据表，统计：</p>
+<p class="listline">- 表的记录数（Cardinality）；</p>
+<p class="listline">- 每一列的不同值数量（Distinct）。</p>
+<p>之后将统计信息交给 Catalog：</p>
+<pre><code>catalog_-&gt;SetCardinality(table_name, record_count);
+
+catalog_-&gt;SetDistinct(
+    table_name,
+    columns[i].name_,
+    value_set[i].size()
+);</code></pre>
+<h3>2. Catalog 中的数据结构</h3>
+<p>SystemCatalog 对象</p>
+<p>table2cardinality_</p>
+<div class="tablewrap"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td>orders</td><td>6</td></tr><tr><td>customers</td><td>2</td></tr><tr><td>regions</td><td>4</td></tr></tbody></table></div>
+<p>col2distinct_</p>
+<div class="tablewrap"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td>orders.cid</td><td>2</td></tr><tr><td>customers.id</td><td>2</td></tr><tr><td>customers.rid</td><td>2</td></tr><tr><td>regions.id</td><td>4</td></tr></tbody></table></div>
+<p>源码位置：src/catalog/system_catalog.cpp</p>
+<p>查询优化时使用：</p>
+<pre><code>catalog.GetCardinality(table_name);
+catalog.GetDistinct(table_name, column_name);</code></pre>
+<p>Optimizer 不需要重新扫描实际的数据表来估算每一个候选计划，而是使用预先收集的统计信息。</p>
+<p>补充：上述统计信息存储针对 SystemCatalog；仓库中的 SimpleCatalog 并未实现有效的统计信息存取。</p>
+<h3>3. FlattenJoinTree()：将连接树拆开</h3>
+<p>原来的连接树是：</p>
+<figure><div class="tree"><div class="node">NestedLoopJoin · customers.rid = regions.id</div><div class="branches"><div class="tree"><div class="node">NestedLoopJoin · orders.cid = customers.id</div><div class="branches"><div class="tree"><div class="node">Filter(amount &gt; 100)</div><div class="branches"><div class="tree"><div class="node">SeqScan(orders)</div></div></div></div><div class="tree"><div class="node">SeqScan(customers)</div></div></div></div><div class="tree"><div class="node">SeqScan(regions)</div></div></div></div></figure>
+<p>通过递归调用 FlattenJoinTree()，将其拆分为两类对象。</p>
+<p>第一类：基础关系子树</p>
+<pre><code>leaves = [
+    Filter(SeqScan(orders)),
+    SeqScan(customers),
+    SeqScan(regions)
+];</code></pre>
+<p>第二类：连接条件</p>
+<pre><code>join_predicates = [
+    customers.rid = regions.id,
+    orders.cid = customers.id
+];</code></pre>
+<p>随后 ExtractJoinEdge() 将等值连接条件转换成连接边，构建连接关系图。</p>
+<p>Join Graph（连接图）</p>
+<figure><div class="graph"><div><div class="node">orders · degree 1</div><small>cid = id</small></div><span>↔</span><div><div class="node">customers · degree 2</div><small>rid = id</small></div><span>↔</span><div class="node">regions · degree 1</div></div></figure>
+<p>degree 表示该关系关联的连接边数量，用于选择初始关系时处理基数相同的情况。</p>
+<p>这时，优化器已经摆脱了原来 SQL 的连接顺序，可以重新构造连接树。</p>
+<h2>九、GREEDY 贪心连接顺序算法</h2>
+<p>Lab5 的源码中实际实现了贪心连接重排。</p>
+<p>其核心估算公式是：</p>
+<div class="formula" data-original="\[
+\widehat{|R\bowtie S|}
+=\frac{|R|\cdot |S|}
+{\max(V(R,a),V(S,b))}
+\]"><span> |R ⋈ S|̂ = </span><span class="frac"><span>|R| · |S|</span><span>max(V(R,a),V(S,b))</span></span></div>
+<p>其中：</p>
+<p class="listline">- \(|R|\)、\(|S|\)：两张关系的基数；</p>
+<p class="listline">- \(V(R,a)\)：R 表连接列 a 的不同值数量；</p>
+<p class="listline">- \(V(S,b)\)：S 表连接列 b 的不同值数量。</p>
+<p>这里估算的是连接结果的记录数，源码将其作为选择连接顺序的代价指标，而不是完整的 CPU、内存和磁盘 I/O 代价模型。</p>
+<h3>1. 选择初始关系</h3>
+<p>源码的选择规则：</p>
+<pre><code>if (
+    leaf_infos[i].cardinality &lt;
+        leaf_infos[seed].cardinality
+
+    || (
+        leaf_infos[i].cardinality ==
+            leaf_infos[seed].cardinality
+
+        &amp;&amp; leaf_infos[i].degree &gt;
+            leaf_infos[seed].degree
+    )
+) {
+    seed = i;
+}</code></pre>
+<p>先选择基数最小的关系。如果基数相同，则优先选择连接边更多的关系。</p>
+<p>因此在本例中：</p>
+<div class="tablewrap"><table><thead><tr><th>候选关系</th><th>基数</th><th>选择结果</th></tr></thead><tbody><tr><td>orders</td><td>6</td><td></td></tr><tr><td>customers</td><td>2</td><td>选中</td></tr><tr><td>regions</td><td>4</td><td></td></tr></tbody></table></div>
+<p>初始关系为 customers。</p>
+<h3>2. 逐步计算候选连接代价</h3>
+<p>以下交互演示使用与 Lab5 本例一致的贪心选择规则，候选代价根据可调整的统计量实时计算。</p>
+<figure><div class="sim"><strong>贪心优化器模拟</strong><button type="button" id="g-reset">重置</button></div><div class="inputs"><label>orders 基数<input type="number" min="1" max="1000000" step="1" id="o" value="6"></label><label>cid 不同值数<input type="number" min="1" max="1000000" step="1" id="oc" value="2"></label><label>regions 基数<input type="number" min="1" max="1000000" step="1" id="r" value="4"></label><label>id 不同值数<input type="number" min="1" max="1000000" step="1" id="ri" value="4"></label></div><div class="tabs"><span>选择种子</span><span>候选代价</span><span>重建计划</span></div><div id="g-content" aria-live="polite"></div><p>orders 子树原有的 Filter 仍然保留。这里为突出连接顺序，省略了 Filter 与根部 Projection。</p><div class="controls"><button type="button" data-prev="g">上一步</button><button type="button" data-next="g">下一步</button></div></figure>
+<p>对应的真实源码位于 ReorderJoin() 内部。</p>
+<pre><code>const double cost =
+    current_cardinality
+    * leaf_infos[candidate].cardinality
+    / divisor;
+
+if (cost &lt; best_cost) {
+    best_cost = cost;
+    best = candidate;
+}</code></pre>
+<p>选出最佳候选表之后，优化器通过：</p>
+<pre><code>current = std::make_shared&lt;NestedLoopJoinOperator&gt;(
+    std::make_shared&lt;ColumnList&gt;(output_columns),
+    current,
+    right_plan,
+    std::move(join_condition),
+    JoinType::INNER
+);</code></pre>
+<p>创建一个全新的连接节点。</p>
+<p>下一轮再将这个连接节点与尚未选择的表进行连接。</p>
+<p>最终得到一棵左深连接树（Left-deep Join Tree）。</p>
+<h3>3. 贪心算法的局限性</h3>
+<p>这个实现有几个需要特别注意的地方：</p>
+<p class="listline">- 只考虑与当前已选关系存在等值连接边的候选关系。</p>
+<p class="listline">- 只对满足条件的三表及以上连接子树进行贪心重排。</p>
+<p class="listline">- 不会枚举所有可能的连接树。</p>
+<p class="listline">- 不保证得到全局最优计划。</p>
+<p class="listline">- 尚未根据 Filter 的选择率修正基础关系的基数。</p>
+<p>最后一点在本例中很明显。</p>
+<p>orders 实际经过 Filter 之后只有 3 行，但 GetLeafInfo() 仍然从 Catalog 中取得原始基数 6。</p>
+<p>因此优化器估算得到 6 条最终连接记录，而实际执行只返回 3 条。</p>
+<p>估计基数和实际基数是不同的对象，不能混淆。</p>
+<h2>十、为什么修改了连接树，还需要重新绑定列的位置？</h2>
+<p>这是源码中一个很重要，但容易被忽略的实现细节。</p>
+<p>对应函数：</p>
+<pre><code>RemapExpression()</code></pre>
+<p>连接算子执行时，输出的 Record 是由左右两条记录拼接而成的。</p>
+<p>如果改变左右子树顺序，记录中的列位置自然就会变化。</p>
+<h3>1. 优化前的列结构</h3>
+<p>连接顺序：</p>
+<pre><code>(orders ⋈ customers) ⋈ regions</code></pre>
+<figure><div class="record"><div class="field"><small>一条连接产生的 Record[0]orders.id</small><strong>102</strong></div><div class="field"><small>[1]orders.cid</small><strong>1</strong></div><div class="field"><small>[2]orders.amount</small><strong>120</strong></div><div class="field"><small>[3]customers.id</small><strong>1</strong></div><div class="field"><small>[4]customers.name</small><strong>Alice</strong></div><div class="field"><small>[5]customers.rid</small><strong>10</strong></div><div class="field"><small>[6]regions.id</small><strong>10</strong></div><div class="field"><small>[7]regions.name</small><strong>East</strong></div></div></figure>
+<p>Projection 需要读取索引 0、4、7。</p>
+<h3>2. 优化后的列结构</h3>
+<p>连接顺序：</p>
+<pre><code>(customers ⋈ regions) ⋈ orders</code></pre>
+<figure><div class="record"><div class="field"><small>[0]customers.id</small><strong>1</strong></div><div class="field"><small>[1]customers.name</small><strong>Alice</strong></div><div class="field"><small>[2]customers.rid</small><strong>10</strong></div><div class="field"><small>[3]regions.id</small><strong>10</strong></div><div class="field"><small>[4]regions.name</small><strong>East</strong></div><div class="field"><small>[5]orders.id</small><strong>102</strong></div><div class="field"><small>[6]orders.cid</small><strong>1</strong></div><div class="field"><small>[7]orders.amount</small><strong>120</strong></div></div></figure>
+<p>Projection 现在需要读取索引 5、1、4。</p>
+<p>如果仅仅修改了连接树结构，但没有修改 ProjectionOperator 中的列索引，那么最终查询结果就是错误的。</p>
+<p>因此 RemapExpression() 会根据新的 OutputColumns()，重新查找列的位置并构造新的 ColumnValue 对象。</p>
+<div class="tablewrap"><table><thead><tr><th>ColumnValue</th><th>优化前 col_idx_</th><th>优化后 col_idx_</th></tr></thead><tbody><tr><td>orders.id</td><td>0</td><td>5</td></tr><tr><td>customers.name</td><td>4</td><td>1</td></tr><tr><td>regions.name</td><td>7</td><td>4</td></tr></tbody></table></div>
+<p>对于连接条件，还需要更新 is_left_，让执行器知道应该从左记录还是右记录中提取某一列。</p>
+<p>源码位置：src/operators/expressions/column_value.h</p>
+<pre><code>Value EvaluateJoin(
+    std::shared_ptr&lt;const Record&gt; left,
+    std::shared_ptr&lt;const Record&gt; right
+) override {
+    if (is_left_) {
+        return left-&gt;GetValue(col_idx_);
+    } else {
+        return right-&gt;GetValue(col_idx_);
+    }
+}</code></pre>
+<p>这便是优化器和后续执行器之间的数据结构约定。</p>
+<p>实际 Lab5 的表达式重映射支持范围有限，主要覆盖列引用、常量、比较及逻辑表达式，不能将其视为适用于任意复杂表达式的完整优化器。</p>
+<h2>十一、三个优化阶段的整体效果</h2>
+<figure><div class="tabs" id="stages"><button type="button" data-stage="0">Planner</button><button type="button" data-stage="1">谓词拆分</button><button type="button" data-stage="2">谓词下推</button><button type="button" data-stage="3">连接重排</button></div><div id="stage-content" aria-live="polite"></div></figure>
+<p>候选记录对数按本例数据及 Nested Loop 的双层循环计算，不是实测 I/O 次数或完整查询代价。</p>
+<p>可以看到，查询结果没有改变，但执行方式发生了改变。</p>
+<p>这就是查询优化的基本目标。</p>
+<h2>十二、优化器如何将计划交给执行器？</h2>
+<p>到这里，Optimizer 已经完成工作。</p>
+<p>回到 DatabaseEngine::ExecuteSql()：</p>
+<pre><code>plan = optimizer.Optimize(plan);</code></pre>
+<p>接下来创建查询执行上下文：</p>
+<pre><code>auto executor_context =
+    std::make_unique&lt;ExecutorContext&gt;(
+        *buffer_pool_,
+        *catalog_,
+        *transaction_manager_,
+        *lock_manager_,
+        xids_[&amp;connection],
+        isolation_level,
+        transaction_manager_-&gt;GetCidAndIncrement(
+            xids_[&amp;connection]
+        ),
+        is_modification_sql
+    );</code></pre>
+<p>然后调用：</p>
+<pre><code>auto executor = ExecutorFactory::CreateExecutor(
+    *executor_context,
+    plan
+);</code></pre>
+<h3>1. Operator 树转换成 Executor 树</h3>
+<p>ExecutorFactory 根据每个 Operator 的 type_，递归创建相应的 Executor 对象。此图省略树的分支，只展示类之间的转换关系。</p>
+<figure><div class="pair"><div class="conversion"><div class="node">ProjectionOperator</div><span>→</span><div class="node">ProjectionExecutor</div></div><div class="conversion"><div class="node">NestedLoopJoinOperator</div><span>→</span><div class="node">NestedLoopJoinExecutor</div></div><div class="conversion"><div class="node">FilterOperator</div><span>→</span><div class="node">FilterExecutor</div></div><div class="conversion"><div class="node">SeqScanOperator</div><span>→</span><div class="node">SeqScanExecutor</div></div></div></figure>
+<p>源码：src/executors/executor_factory.h</p>
+<p>例如遇到 NestedLoopJoinOperator：</p>
+<pre><code>case OperatorType::NESTEDLOOP: {
+    auto nested_loop_operator =
+        std::dynamic_pointer_cast&lt;
+            const NestedLoopJoinOperator
+        &gt;(plan);
+
+    auto left = CreateExecutor(
+        context, plan-&gt;GetChildren()[0]
+    );
+
+    auto right = CreateExecutor(
+        context, plan-&gt;GetChildren()[1]
+    );
+
+    return std::make_unique&lt;NestedLoopJoinExecutor&gt;(
+        context,
+        std::move(nested_loop_operator),
+        std::move(left),
+        std::move(right)
+    );
+}</code></pre>
+<p>这个过程就是将描述性的计划对象，实例化为具有执行行为的执行器对象。</p>
+<p>Operator 依然存在，并由对应的 Executor 持有，用来提供谓词、连接条件等信息。</p>
+<h2>十三、执行器如何真正执行优化后的计划？</h2>
+<p>DatabaseEngine 调用：</p>
+<pre><code>executor-&gt;Init();
+
+while (auto record = executor-&gt;Next()) {
+    // 将 record 写入查询结果
+}</code></pre>
+<p>这就是火山模型的调用入口。</p>
+<p>根执行器调用下层执行器的 Next()，请求实际数据。</p>
+<h3>1. 观察实际 Record 数据流</h3>
+<figure><div class="sim"><strong>物理执行</strong><span id="exec-count">5 / 5</span></div><div id="exec-content" aria-live="polite"></div><div class="controls"><button type="button" data-prev="exec">上一步</button><button type="button" data-next="exec">执行下一阶段</button></div></figure>
+<p>内部真正的 Nested Loop 实现位于：</p>
+<p>src/executors/nested_loop_join_executor.cpp</p>
+<p>它在第一次 Next() 调用时：</p>
+<p class="listline">1. 将左侧执行器的所有输出记录保存到 left_records。</p>
+<p class="listline">2. 对每条左表记录，重新初始化右侧执行器。</p>
+<p class="listline">3. 逐条读取右侧记录，并计算 join_condition_。</p>
+<p class="listline">4. 将匹配的记录拼接，存入 results_。</p>
+<p class="listline">5. 后续通过 next_result_ 逐条返回已保存的记录。</p>
+<p>因此，Lab5 的 Nested Loop 虽然提供火山模型的 Init()、Next() 接口，但其内部实际上采用了结果物化，而不是完全的逐条流水线执行。</p>
+<h2>十四、Lab5 会自动选择 Nested Loop、Merge Join、Hash Join 吗？</h2>
+<p>不会。</p>
+<p>这也是理解当前仓库与课本理论之间差异的关键。</p>
+<h3>1. 连接顺序的选择</h3>
+<p>由 Optimizer 中的：</p>
+<pre><code>ReorderJoin()</code></pre>
+<p>负责。</p>
+<p>决定的是：</p>
+<p>先连接 A 和 B，还是先连接 B 和 C？</p>
+<h3>2. 连接算法的选择</h3>
+<p>由 Planner 中的：</p>
+<pre><code>Planner::PlanJoin()</code></pre>
+<p>负责。</p>
+<p>决定的是：</p>
+<pre><code>使用 NestedLoopJoinOperator
+还是 MergeJoinOperator
+还是 HashJoinOperator？</code></pre>
+<p>在源码中，可以看到这样的判断：</p>
+<pre><code>if (force_join_ == ForceJoin::MERGE) {
+    // 检查是否支持归并连接
+    // 创建 OrderByOperator
+    // 创建 MergeJoinOperator
+
+} else if (force_join_ == ForceJoin::HASH) {
+    // 检查等值连接条件
+    // 创建 HashJoinOperator
+}
+
+// 默认创建 NestedLoopJoinOperator</code></pre>
+<p>源码位置：Planner::PlanJoin()</p>
+<p>它主要依据 force_join_ 配置和连接条件的形式进行选择，并没有：</p>
+<p class="listline">- 计算 Nested Loop Join 的完整代价；</p>
+<p class="listline">- 计算 Merge Join 的完整代价；</p>
+<p class="listline">- 计算 Hash Join 的完整代价；</p>
+<p class="listline">- 然后从三者中选取最低代价方案。</p>
+<p>而且本次检查的 lab5 分支中，HashJoinExecutor 的 Next() 仍然直接返回 nullptr，属于尚未完成的实现。它与后来课程设计的 course-final 分支不能混为一谈。</p>
+<h3>3. 两种优化的区别</h3>
+<div class="tablewrap"><table><thead><tr><th></th><th>连接顺序优化</th><th>物理连接算法选择</th></tr></thead><tbody><tr><td>负责模块</td><td>Optimizer</td><td>Planner</td></tr><tr><td>负责函数</td><td>ReorderJoin</td><td>PlanJoin</td></tr><tr><td>决定什么</td><td>哪几张表先连接</td><td>使用什么连接算法</td></tr><tr><td>是否依据统计信息估算代价</td><td>是</td><td>当前不是</td></tr><tr><td>当前实现</td><td>Greedy</td><td>force_join 配置</td></tr><tr><td>是否创建新的计划节点</td><td>是</td><td>是</td></tr></tbody></table></div>
+<h2>十五、Lab5 到底实现了哪些查询优化？</h2>
+<p>根据本次读取的 lab5 分支源码，而不是仅依据函数名称判断：</p>
+<div class="tablewrap"><table><thead><tr><th>优化机制</th><th>实现状态</th></tr></thead><tbody><tr><td>谓词规范化</td><td>已实现</td></tr><tr><td>AND 谓词拆分</td><td>已实现</td></tr><tr><td>单表选择下推</td><td>已实现</td></tr><tr><td>跨表谓词合并到内连接条件</td><td>已实现</td></tr><tr><td>Cardinality 统计</td><td>已实现</td></tr><tr><td>Distinct 统计</td><td>已实现</td></tr><tr><td>Greedy 连接重排</td><td>已实现</td></tr><tr><td>列引用位置重新映射</td><td>已实现</td></tr><tr><td>DP 动态规划连接重排</td><td>仅有配置枚举</td></tr><tr><td>投影下推</td><td>未实际实现列裁剪</td></tr><tr><td>自动选择最低代价连接算法</td><td>未实现</td></tr><tr><td>完整的 I/O、CPU、内存代价模型</td><td>未实现</td></tr><tr><td>索引扫描路径代价选择</td><td>未实现</td></tr></tbody></table></div>
+<p>例如：</p>
+<pre><code>Optimizer::PushDownProjection(
+    std::shared_ptr&lt;Operator&gt; plan
+) {
+    if (!plan-&gt;children_.empty()) {
+        plan-&gt;children_[0] =
+            PushDown(std::move(plan-&gt;children_[0]));
+    }
+
+    return plan;
+}</code></pre>
+<p>虽然函数名称是 PushDownProjection()，但实际代码只是递归优化子节点，并没有将 Projection 移到下层或者裁剪无用列。</p>
+<p>同理，虽然仓库定义了 JoinOrderAlgorithm::DP，但 ReorderJoin() 实际实现的连接重排算法只有 GREEDY。</p>
+<h2>十六、如何在自己的 HuaDB 中观察查询优化？</h2>
+<p>不需要修改源码，使用已有的 EXPLAIN 功能即可。</p>
+<h3>实验一：关闭优化器</h3>
+<pre><code>SET enable_optimizer = 'false';
+
+EXPLAIN
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;</code></pre>
+<p>观察未优化的物理计划。</p>
+<h3>实验二：只观察谓词拆分及下推</h3>
+<pre><code>SET enable_optimizer = 'true';
+SET join_order_algorithm = 'none';
+
+EXPLAIN
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;</code></pre>
+<p>此时不会进行贪心连接重排。</p>
+<h3>实验三：启用连接顺序优化</h3>
+<pre><code>ANALYZE;
+
+SET join_order_algorithm = 'greedy';
+
+EXPLAIN
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;</code></pre>
+<p>需要注意，源码中的默认配置是：</p>
+<pre><code>bool enable_optimizer_ = true;
+
+JoinOrderAlgorithm join_order_algorithm_ =
+    JoinOrderAlgorithm::NONE;</code></pre>
+<p>因此默认开启优化器，并不意味着默认开启连接重排。</p>
+<p>EXPLAIN 之所以能展示优化前后的计划，是因为 DatabaseEngine::Explain() 分别在调用 Optimize() 之前和之后调用了：</p>
+<pre><code>plan-&gt;ToString();</code></pre>
+<p>普通 EXPLAIN 在这一分支中只生成和打印计划，不会实际执行目标查询。</p>
+<h2>十七、完整函数调用链总结</h2>
+<pre><code>客户端服务线程
+│
+└── Connection::SendQuery(sql)
+    │
+    └── DatabaseEngine::ExecuteSql()
+        │
+        ├── Parser.Parse()
+        │
+        ├── Binder::BindStatement()
+        │
+        ├── Planner::PlanQuery()
+        │   └── PlanSelect()
+        │       ├── PlanTableRef()
+        │       ├── PlanCrossJoin() / PlanJoin()
+        │       ├── PlanExpression()
+        │       └── 创建物理 Operator 树
+        │
+        ├── Optimizer::Optimize(plan)
+        │   │
+        │   ├── SplitPredicates()
+        │   │   ├── NormalizePredicate()
+        │   │   └── FlattenAnd()
+        │   │
+        │   ├── PushDown()
+        │   │   ├── PushDownFilter()
+        │   │   ├── CollectReferencedTables()
+        │   │   ├── CollectSubtreeTables()
+        │   │   ├── PushPredicateToSubtree()
+        │   │   └── RemapExpression()
+        │   │
+        │   └── ReorderJoin()
+        │       ├── FlattenJoinTree()
+        │       ├── GetLeafInfo()
+        │       │   └── Catalog::GetCardinality()
+        │       ├── ExtractJoinEdge()
+        │       ├── Catalog::GetDistinct()
+        │       ├── Greedy 代价估算
+        │       ├── 创建新的 JoinOperator
+        │       └── RemapExpression()
+        │
+        ├── 创建 ExecutorContext
+        │
+        ├── ExecutorFactory::CreateExecutor()
+        │
+        ├── executor-&gt;Init()
+        │
+        └── executor-&gt;Next()
+            └── 返回 Record</code></pre>
+<p>最后，将整个 Lab5 放回你之前建立的数据库运行时模型中：</p>
+<p>Planner 决定初始执行方案，Optimizer 修改执行方案，ExecutorFactory 将方案实例化，Executor 真正执行方案。Catalog 为优化器提供估算依据，而 BufferPool、TableScan、TransactionManager 等内核服务则在实际查询执行时发挥作用。</p>
+<p>本次讲解中的代码调用关系来自仓库的 lab5 分支静态源码检查；示例表、逐步演示及记录数量为教学用数据与计算结果，没有将其冒充为实际运行 HuaDB 所采集的执行日志。</p></main><aside>归档说明：正文以用户提供的粘贴文本为准。原回复的部分图形、控件及富文本样式未随复制保留；本页据文本中的表数据、算法描述及可见状态重建计划树、流程图及四个交互区域，不代表原始视觉的像素级复制。统计量与查询演示为教学数据模拟。<details><summary>原始粘贴文本（核对用）</summary><pre>HuaDB Lab5：查询优化的完整运行过程
+这次以你的 HuaDB 仓库 lab5 分支 的真实源码为依据，沿着一条三表连接 SQL，从查询计划的创建，到优化器修改计划树，再到执行器读取数据，完整追踪一次运行过程。
+
+首先需要区分两个问题：
+- 查询优化器如何决定先连接哪两张表？
+- 查询规划器如何决定使用哪一种连接算法？
+在 HuaDB 的 Lab5 实现中，这是两个不同的过程，由不同的模块负责。
+一、查询优化在整个数据库中的位置
+与之前讲解事务执行的方式一样，这整个流程都由当前客户端的服务线程驱动。
+
+Optimizer 不是一个独立运行的后台线程，而是当前 SQL 执行过程中创建并调用的一个 C++ 对象。
+
+它不负责实际执行连接算法，而是修改描述执行方法的数据结构。
+1. DatabaseEngine 如何调用优化器？
+源码位置：src/database/database_engine.cpp
+
+关键代码：
+Planner planner(force_join_);
+auto plan = planner.PlanQuery(*statement);
+
+if (enable_optimizer_) {
+    Optimizer optimizer(
+        *catalog_,
+        join_order_algorithm_,
+        enable_projection_pushdown_
+    );
+
+    plan = optimizer.Optimize(plan);
+}
+
+
+这里发生了三件事：
+1. Planner 根据绑定后的 SQL 生成初始物理计划树。
+2. 创建 Optimizer 对象，并传入 Catalog、优化配置。
+3. 将原来的 plan 传入优化器，再接收优化后的 plan。
+注意这行代码：
+plan = optimizer.Optimize(plan);
+
+
+输入和输出是同一种类型：
+std::shared_ptr&lt;Operator&gt;
+
+
+因此，HuaDB 在这里并没有从逻辑计划转换成物理计划，而是直接对已经生成的物理计划树进行优化。
+二、优化器接收到的数据到底长什么样？
+1. Operator 对象
+源码位置：src/operators/operator.h
+class Operator {
+public:
+    OperatorType type_;
+
+    std::shared_ptr&lt;ColumnList&gt; column_list_;
+
+    std::vector&lt;std::shared_ptr&lt;Operator&gt;&gt; children_;
+};
+
+
+每一个物理计划节点，本质上就是一个 C++ 对象。
+FilterOperator 对象
+type_FILTER
+
+predicate_orders.amount &gt; 100
+
+column_list_id, cid, amount
+
+children_[0]SeqScanOperator*
+
+
+SeqScanOperator 对象
+type_SEQSCAN
+
+table_name_orders
+
+column_list_id, cid, amount
+
+children_[]
+
+
+
+Optimizer 所做的事情，就是：
+- 创建新的 Operator 对象；
+- 修改 Operator 对象中的 children_；
+- 修改谓词表达式 predicate_；
+- 修改连接条件 join_condition_；
+- 调整列的位置与表达式引用关系。
+它操作的是内存中的树形对象结构，不是数据库表中的真实记录。
+三、建立一个具体的运行场景
+假设数据库中存在三个表。
+orders — 订单表
+6 条记录id	cid	amount
+101	1	80
+102	1	120
+103	2	200
+104	2	60
+105	1	150
+106	2	90
+customers — 客户表
+2 条记录id	name	rid
+1	Alice	10
+2	Bob	20
+regions — 地区表
+4 条记录id	name
+10	East
+20	West
+30	South
+40	North
+客户端提交：
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;
+
+
+用户目标：查询金额超过 100 的订单，以及对应的客户姓名和地区。
+
+接下来，每一个阶段都围绕这条 SQL 展开。
+四、阶段一：Planner 生成初始物理计划树
+1. 函数调用过程
+DatabaseEngine::ExecuteSql()
+    │
+    ├── Parser.Parse()
+    ├── Binder::BindStatement()
+    │
+    └── Planner::PlanQuery()
+            └── PlanSelect()
+                  ├── PlanTableRef()
+                  │     ├── PlanCrossJoin()
+                  │     └── PlanBaseTable()
+                  ├── 创建 FilterOperator
+                  └── 创建 ProjectionOperator
+
+
+源码位置：src/planner/planner.cpp
+
+因为 SQL 使用的是：
+FROM orders, customers, regions
+
+
+Binder 会将其绑定成：
+(orders CROSS JOIN customers)
+              CROSS JOIN regions
+
+
+Planner 的 PlanCrossJoin() 进一步生成：
+return std::make_shared&lt;NestedLoopJoinOperator&gt;(
+    GetJoinColumnList(*left, *right),
+    std::move(left),
+    std::move(right),
+    std::make_shared&lt;Const&gt;(Value(true))
+);
+
+
+这里连接条件是 true，意味着笛卡尔积。
+
+随后 PlanSelect() 将整个 WHERE 条件放到一个 FilterOperator 中。
+2. Planner 的输出
+Planner 已经决定使用 NestedLoopJoin，但尚未对谓词位置和连接顺序进行优化。
+如果直接按照这棵计划树执行，则会：
+1. 计算 orders × customers，得到 12 条记录。
+2. 将这 12 条记录与 regions 连接，得到 48 条记录。
+3. 最后使用 WHERE 条件筛选出 3 条记录。
+产生了大量不必要的中间结果。
+
+现在，这棵树被传入 Optimizer。
+五、阶段二：Optimizer 的内部结构
+源码位置：src/optimizer/optimizer.cpp
+
+整个优化器最核心的入口函数实际上非常简单：
+std::shared_ptr&lt;Operator&gt; Optimizer::Optimize(
+    std::shared_ptr&lt;Operator&gt; plan
+) {
+    plan = SplitPredicates(std::move(plan));
+    plan = PushDown(std::move(plan));
+    plan = ReorderJoin(std::move(plan));
+
+    return plan;
+}
+
+
+输入原始物理计划树
+
+SplitPredicates()
+
+谓词规范化与拆分
+
+PushDown()
+
+将筛选条件移动到合适的子树
+
+ReorderJoin()
+
+根据统计信息重新组织连接顺序
+
+输出优化后的物理计划树
+
+
+下面逐个进入这三个函数。
+六、优化算法一：谓词拆分 SplitPredicates
+1. 输入的数据结构
+FilterOperator 中包含一棵表达式树：
+
+如果整个表达式始终作为一个整体，优化器很难将不同条件分别移动到对应的表。
+
+因此需要拆分。
+2. NormalizePredicate()
+这个函数首先对谓词进行规范化。
+
+例如：
+原始表达式	规范化之后
+100 &lt; orders.amount	orders.amount &gt; 100
+NOT (amount &gt; 100)	amount &lt;= 100
+NOT (A AND B)	NOT A OR NOT B
+NOT (A OR B)	NOT A AND NOT B
+这里使用了比较运算符反转、德摩根定律等规则。
+3. FlattenAnd()
+这个函数递归遍历表达式树，将 AND 连接的条件分离出来。
+
+关键逻辑：
+if (expr-&gt;GetExprType() == OperatorExpressionType::LOGIC) {
+    auto logic = std::dynamic_pointer_cast&lt;Logic&gt;(expr);
+
+    if (logic-&gt;GetLogicType() == LogicType::AND) {
+        FlattenAnd(expr-&gt;children_[0], predicates);
+        FlattenAnd(expr-&gt;children_[1], predicates);
+        return;
+    }
+}
+
+predicates.push_back(expr);
+
+
+执行结束之后，得到一个向量：
+std::vector&lt;std::shared_ptr&lt;OperatorExpression&gt;&gt;
+    predicates;
+
+
+其中保存三个表达式对象：
+predicates[0]orders.cid = customers.id
+
+
+predicates[1]customers.rid = regions.id
+
+
+predicates[2]orders.amount &gt; 100
+
+
+
+注意：仅拆分 AND，不会把 OR 两侧的条件错误地拆成两个独立的 Filter。
+4. SplitPredicates() 输出
+原来只有一个 FilterOperator，现在创建三个 FilterOperator，形成一条 Filter 链。
+优化前Filter
+
+P1 AND P2 AND P3
+
+Join 子树
+
+
+优化后Filter
+
+P3：金额 &gt; 100
+
+Filter
+
+P2：客户 ↔ 地区
+
+Filter
+
+P1：订单 ↔ 客户
+
+Join 子树
+
+
+
+此时还没有减少任何实际查询记录。
+
+谓词拆分只是为下一阶段的谓词下推创造条件。
+七、优化算法二：谓词下推 PushDown
+这是 Lab5 中最容易看到优化效果的阶段。
+1. 优化器如何知道一个 Filter 应该放在哪张表上？
+调用链：
+Optimizer::PushDown()
+    └── PushDownFilter()
+          ├── CollectReferencedTables()
+          ├── PushDown() 递归处理子树
+          └── PushPredicateToSubtree()
+
+
+核心是 CollectReferencedTables()。
+
+这个函数遍历表达式树，寻找所有的 ColumnValue 对象，然后根据列名提取表名。
+
+例如：
+orders.amount
+       ↓
+   orders
+
+
+对于三个谓词，分别得到：
+谓词	引用的表集合
+orders.cid = customers.id	orders、customers
+customers.rid = regions.id	customers、regions
+orders.amount &gt; 100	orders
+与此同时，CollectSubtreeTables() 会递归收集连接子树包含的表。
+
+优化器通过比较两个集合，就能决定谓词应该被移动到哪里。
+2. 谓词移动的具体过程
+观察谓词下推
+4 / 4
+单表谓词 P3 下推
+
+P3 仅引用 orders，因此在 orders 的 SeqScan 上方创建新的 FilterOperator。
+
+上一步执行下一步 
+
+3. PushPredicateToSubtree() 的判断逻辑
+这一函数的核心机制可以归纳为：
+当前谓词引用的表集合
+判断当前连接节点的左、右子树
+只引用左子树
+
+递归进入左子树
+
+
+只引用右子树
+
+递归进入右子树
+
+
+同时引用两侧
+
+对支持的内连接合并连接条件
+
+
+到达对应 SeqScan
+
+创建 FilterOperator
+
+
+
+
+例如，找到 orders 的 SeqScan 节点之后，实际使用以下形式的代码创建新节点：
+auto mapped = RemapExpression(
+    predicate,
+    plan-&gt;OutputColumns()
+);
+
+plan = std::make_shared&lt;FilterOperator&gt;(
+    std::make_shared&lt;ColumnList&gt;(
+        plan-&gt;OutputColumns()
+    ),
+    plan,
+    std::move(mapped)
+);
+
+
+原来的子树：
+SeqScan(orders)
+
+
+被替换成：
+Filter(amount &gt; 100)
+    └── SeqScan(orders)
+
+
+这里没有执行任何筛选，仅仅是改变了未来筛选操作的执行位置。
+4. 谓词下推产生的实际效果
+等到执行器真正运行时，数据流才发生变化。
+优化前后数据流对比
+优化前
+orders × customers12 行
+再与 regions 做笛卡尔积48 行
+WHERE 筛选3 行
+
+
+谓词下推后
+orders 筛选3 行
+与 customers 等值连接3 行
+与 regions 等值连接3 行
+
+
+
+条形长度采用相同的行数尺度；中间记录数来自本节示例数据。
+这就是选择下推的实际价值：尽早减少进入连接算子的记录数。
+八、优化算法三：连接顺序优化 ReorderJoin
+谓词下推完成后，并不意味着连接顺序已经最优。
+
+当前的连接顺序仍然是：
+(orders ⋈ customers) ⋈ regions
+
+
+但也可以选择：
+(customers ⋈ regions) ⋈ orders
+
+
+两个表达式针对本例的内连接查询具有相同的查询语义，但执行代价可能不同。
+
+现在问题变成：
+
+优化器还没有读取真正的查询结果，它如何知道哪种连接顺序比较好？
+
+答案是：读取统计信息，并估算连接结果的基数。
+1. 统计信息从哪里来？
+在客户端执行：
+ANALYZE;
+
+
+调用过程为：
+DatabaseEngine::ExecuteSql()
+    └── DatabaseEngine::Analyze()
+          ├── TableScan::GetNextRecord()
+          ├── 统计记录数量
+          ├── 统计各列不同值数量
+          ├── Catalog::SetCardinality()
+          └── Catalog::SetDistinct()
+
+
+源码位置：DatabaseEngine::Analyze()
+
+关键代码：
+uint32_t record_count = 0;
+
+std::vector&lt;std::unordered_set&lt;Value&gt;&gt; value_set;
+value_set.resize(columns.size());
+
+while (auto record = scan-&gt;GetNextRecord()) {
+    for (size_t i = 0; i &lt; columns.size(); i++) {
+        value_set[i].insert(
+            record-&gt;GetValue(
+                columns[i].GetColumnIndex()
+            )
+        );
+    }
+
+    record_count++;
+}
+
+
+它确实会扫描数据表，统计：
+- 表的记录数（Cardinality）；
+- 每一列的不同值数量（Distinct）。
+之后将统计信息交给 Catalog：
+catalog_-&gt;SetCardinality(table_name, record_count);
+
+catalog_-&gt;SetDistinct(
+    table_name,
+    columns[i].name_,
+    value_set[i].size()
+);
+
+
+2. Catalog 中的数据结构
+SystemCatalog 对象
+table2cardinality_
+Key	Value
+orders	6
+customers	2
+regions	4
+col2distinct_
+Key	Value
+orders.cid	2
+customers.id	2
+customers.rid	2
+regions.id	4
+源码位置：src/catalog/system_catalog.cpp
+
+查询优化时使用：
+catalog.GetCardinality(table_name);
+catalog.GetDistinct(table_name, column_name);
+
+
+Optimizer 不需要重新扫描实际的数据表来估算每一个候选计划，而是使用预先收集的统计信息。
+
+补充：上述统计信息存储针对 SystemCatalog；仓库中的 SimpleCatalog 并未实现有效的统计信息存取。
+3. FlattenJoinTree()：将连接树拆开
+原来的连接树是：
+
+通过递归调用 FlattenJoinTree()，将其拆分为两类对象。
+
+第一类：基础关系子树
+leaves = [
+    Filter(SeqScan(orders)),
+    SeqScan(customers),
+    SeqScan(regions)
+];
+
+
+第二类：连接条件
+join_predicates = [
+    customers.rid = regions.id,
+    orders.cid = customers.id
+];
+
+
+随后 ExtractJoinEdge() 将等值连接条件转换成连接边，构建连接关系图。
+Join Graph（连接图）
+degree 表示该关系关联的连接边数量，用于选择初始关系时处理基数相同的情况。
+这时，优化器已经摆脱了原来 SQL 的连接顺序，可以重新构造连接树。
+九、GREEDY 贪心连接顺序算法
+Lab5 的源码中实际实现了贪心连接重排。
+
+其核心估算公式是：
+\[
+\widehat{|R\bowtie S|}
+=\frac{|R|\cdot |S|}
+{\max(V(R,a),V(S,b))}
+\]
+
+其中：
+- \(|R|\)、\(|S|\)：两张关系的基数；
+- \(V(R,a)\)：R 表连接列 a 的不同值数量；
+- \(V(S,b)\)：S 表连接列 b 的不同值数量。
+这里估算的是连接结果的记录数，源码将其作为选择连接顺序的代价指标，而不是完整的 CPU、内存和磁盘 I/O 代价模型。
+1. 选择初始关系
+源码的选择规则：
+if (
+    leaf_infos[i].cardinality &lt;
+        leaf_infos[seed].cardinality
+
+    || (
+        leaf_infos[i].cardinality ==
+            leaf_infos[seed].cardinality
+
+        &amp;&amp; leaf_infos[i].degree &gt;
+            leaf_infos[seed].degree
+    )
+) {
+    seed = i;
+}
+
+
+先选择基数最小的关系。如果基数相同，则优先选择连接边更多的关系。
+
+因此在本例中：
+候选关系	基数	选择结果
+orders	6	
+customers	2	选中
+regions	4	
+初始关系为 customers。
+2. 逐步计算候选连接代价
+以下交互演示使用与 Lab5 本例一致的贪心选择规则，候选代价根据可调整的统计量实时计算。
+贪心优化器模拟
+ 重置
+orders 基数6
+
+cid 不同值数2
+
+
+
+regions 基数4
+
+id 不同值数4
+
+
+
+
+选择种子候选代价重建计划
+
+最终连接顺序
+
+(customers ⋈ regions) ⋈ orders
+orders 子树原有的 Filter 仍然保留。这里为突出连接顺序，省略了 Filter 与根部 Projection。上一步下一步
+
+对应的真实源码位于 ReorderJoin() 内部。
+const double cost =
+    current_cardinality
+    * leaf_infos[candidate].cardinality
+    / divisor;
+
+if (cost &lt; best_cost) {
+    best_cost = cost;
+    best = candidate;
+}
+
+
+选出最佳候选表之后，优化器通过：
+current = std::make_shared&lt;NestedLoopJoinOperator&gt;(
+    std::make_shared&lt;ColumnList&gt;(output_columns),
+    current,
+    right_plan,
+    std::move(join_condition),
+    JoinType::INNER
+);
+
+
+创建一个全新的连接节点。
+
+下一轮再将这个连接节点与尚未选择的表进行连接。
+
+最终得到一棵左深连接树（Left-deep Join Tree）。
+3. 贪心算法的局限性
+这个实现有几个需要特别注意的地方：
+- 只考虑与当前已选关系存在等值连接边的候选关系。
+- 只对满足条件的三表及以上连接子树进行贪心重排。
+- 不会枚举所有可能的连接树。
+- 不保证得到全局最优计划。
+- 尚未根据 Filter 的选择率修正基础关系的基数。
+最后一点在本例中很明显。
+
+orders 实际经过 Filter 之后只有 3 行，但 GetLeafInfo() 仍然从 Catalog 中取得原始基数 6。
+
+因此优化器估算得到 6 条最终连接记录，而实际执行只返回 3 条。
+
+估计基数和实际基数是不同的对象，不能混淆。
+十、为什么修改了连接树，还需要重新绑定列的位置？
+这是源码中一个很重要，但容易被忽略的实现细节。
+
+对应函数：
+RemapExpression()
+
+
+连接算子执行时，输出的 Record 是由左右两条记录拼接而成的。
+
+如果改变左右子树顺序，记录中的列位置自然就会变化。
+1. 优化前的列结构
+连接顺序：
+(orders ⋈ customers) ⋈ regions
+
+
+一条连接产生的 Record[0]orders.id
+102
+
+
+[1]orders.cid
+1
+
+
+[2]orders.amount
+120
+
+
+[3]customers.id
+1
+
+
+[4]customers.name
+Alice
+
+
+[5]customers.rid
+10
+
+
+[6]regions.id
+10
+
+
+[7]regions.name
+East
+
+
+
+Projection 需要读取索引 0、4、7。
+2. 优化后的列结构
+连接顺序：
+(customers ⋈ regions) ⋈ orders
+
+
+[0]customers.id
+1
+
+
+[1]customers.name
+Alice
+
+
+[2]customers.rid
+10
+
+
+[3]regions.id
+10
+
+
+[4]regions.name
+East
+
+
+[5]orders.id
+102
+
+
+[6]orders.cid
+1
+
+
+[7]orders.amount
+120
+
+
+
+Projection 现在需要读取索引 5、1、4。
+如果仅仅修改了连接树结构，但没有修改 ProjectionOperator 中的列索引，那么最终查询结果就是错误的。
+
+因此 RemapExpression() 会根据新的 OutputColumns()，重新查找列的位置并构造新的 ColumnValue 对象。
+ColumnValue	优化前 col_idx_	优化后 col_idx_
+orders.id	0	5
+customers.name	4	1
+regions.name	7	4
+对于连接条件，还需要更新 is_left_，让执行器知道应该从左记录还是右记录中提取某一列。
+
+源码位置：src/operators/expressions/column_value.h
+Value EvaluateJoin(
+    std::shared_ptr&lt;const Record&gt; left,
+    std::shared_ptr&lt;const Record&gt; right
+) override {
+    if (is_left_) {
+        return left-&gt;GetValue(col_idx_);
+    } else {
+        return right-&gt;GetValue(col_idx_);
+    }
+}
+
+
+这便是优化器和后续执行器之间的数据结构约定。
+
+实际 Lab5 的表达式重映射支持范围有限，主要覆盖列引用、常量、比较及逻辑表达式，不能将其视为适用于任意复杂表达式的完整优化器。
+十一、三个优化阶段的整体效果
+Planner谓词拆分谓词下推连接重排
+
+ReorderJoin 重新构建连接树
+本例连接候选记录对数14
+
+最终查询结果数3
+
+
+
+候选记录对数按本例数据及 Nested Loop 的双层循环计算，不是实测 I/O 次数或完整查询代价。
+可以看到，查询结果没有改变，但执行方式发生了改变。
+
+这就是查询优化的基本目标。
+十二、优化器如何将计划交给执行器？
+到这里，Optimizer 已经完成工作。
+
+回到 DatabaseEngine::ExecuteSql()：
+plan = optimizer.Optimize(plan);
+
+
+接下来创建查询执行上下文：
+auto executor_context =
+    std::make_unique&lt;ExecutorContext&gt;(
+        *buffer_pool_,
+        *catalog_,
+        *transaction_manager_,
+        *lock_manager_,
+        xids_[&amp;connection],
+        isolation_level,
+        transaction_manager_-&gt;GetCidAndIncrement(
+            xids_[&amp;connection]
+        ),
+        is_modification_sql
+    );
+
+
+然后调用：
+auto executor = ExecutorFactory::CreateExecutor(
+    *executor_context,
+    plan
+);
+
+
+1. Operator 树转换成 Executor 树
+ExecutorFactory 根据每个 Operator 的 type_，递归创建相应的 Executor 对象。此图省略树的分支，只展示类之间的转换关系。
+源码：src/executors/executor_factory.h
+
+例如遇到 NestedLoopJoinOperator：
+case OperatorType::NESTEDLOOP: {
+    auto nested_loop_operator =
+        std::dynamic_pointer_cast&lt;
+            const NestedLoopJoinOperator
+        &gt;(plan);
+
+    auto left = CreateExecutor(
+        context, plan-&gt;GetChildren()[0]
+    );
+
+    auto right = CreateExecutor(
+        context, plan-&gt;GetChildren()[1]
+    );
+
+    return std::make_unique&lt;NestedLoopJoinExecutor&gt;(
+        context,
+        std::move(nested_loop_operator),
+        std::move(left),
+        std::move(right)
+    );
+}
+
+
+这个过程就是将描述性的计划对象，实例化为具有执行行为的执行器对象。
+
+Operator 依然存在，并由对应的 Executor 持有，用来提供谓词、连接条件等信息。
+十三、执行器如何真正执行优化后的计划？
+DatabaseEngine 调用：
+executor-&gt;Init();
+
+while (auto record = executor-&gt;Next()) {
+    // 将 record 写入查询结果
+}
+
+
+这就是火山模型的调用入口。
+
+根执行器调用下层执行器的 Next()，请求实际数据。
+1. 观察实际 Record 数据流
+物理执行
+5 / 5
+ProjectionExecutor::Next()
+读取重新映射后的列索引 5、1、4，构造最终输出记录。orders.id	customers.name	regions.name
+102	Alice	East
+105	Alice	East
+103	Bob	West
+3 rows
+上一步执行下一阶段
+
+内部真正的 Nested Loop 实现位于：
+
+src/executors/nested_loop_join_executor.cpp
+
+它在第一次 Next() 调用时：
+1. 将左侧执行器的所有输出记录保存到 left_records。
+2. 对每条左表记录，重新初始化右侧执行器。
+3. 逐条读取右侧记录，并计算 join_condition_。
+4. 将匹配的记录拼接，存入 results_。
+5. 后续通过 next_result_ 逐条返回已保存的记录。
+因此，Lab5 的 Nested Loop 虽然提供火山模型的 Init()、Next() 接口，但其内部实际上采用了结果物化，而不是完全的逐条流水线执行。
+十四、Lab5 会自动选择 Nested Loop、Merge Join、Hash Join 吗？
+不会。
+
+这也是理解当前仓库与课本理论之间差异的关键。
+1. 连接顺序的选择
+由 Optimizer 中的：
+ReorderJoin()
+
+
+负责。
+
+决定的是：
+先连接 A 和 B，还是先连接 B 和 C？
+
+
+2. 连接算法的选择
+由 Planner 中的：
+Planner::PlanJoin()
+
+
+负责。
+
+决定的是：
+使用 NestedLoopJoinOperator
+还是 MergeJoinOperator
+还是 HashJoinOperator？
+
+
+在源码中，可以看到这样的判断：
+if (force_join_ == ForceJoin::MERGE) {
+    // 检查是否支持归并连接
+    // 创建 OrderByOperator
+    // 创建 MergeJoinOperator
+
+} else if (force_join_ == ForceJoin::HASH) {
+    // 检查等值连接条件
+    // 创建 HashJoinOperator
+}
+
+// 默认创建 NestedLoopJoinOperator
+
+
+源码位置：Planner::PlanJoin()
+
+它主要依据 force_join_ 配置和连接条件的形式进行选择，并没有：
+- 计算 Nested Loop Join 的完整代价；
+- 计算 Merge Join 的完整代价；
+- 计算 Hash Join 的完整代价；
+- 然后从三者中选取最低代价方案。
+而且本次检查的 lab5 分支中，HashJoinExecutor 的 Next() 仍然直接返回 nullptr，属于尚未完成的实现。它与后来课程设计的 course-final 分支不能混为一谈。
+3. 两种优化的区别
+	连接顺序优化	物理连接算法选择
+负责模块	Optimizer	Planner
+负责函数	ReorderJoin	PlanJoin
+决定什么	哪几张表先连接	使用什么连接算法
+是否依据统计信息估算代价	是	当前不是
+当前实现	Greedy	force_join 配置
+是否创建新的计划节点	是	是
+十五、Lab5 到底实现了哪些查询优化？
+根据本次读取的 lab5 分支源码，而不是仅依据函数名称判断：
+优化机制	实现状态
+谓词规范化	已实现
+AND 谓词拆分	已实现
+单表选择下推	已实现
+跨表谓词合并到内连接条件	已实现
+Cardinality 统计	已实现
+Distinct 统计	已实现
+Greedy 连接重排	已实现
+列引用位置重新映射	已实现
+DP 动态规划连接重排	仅有配置枚举
+投影下推	未实际实现列裁剪
+自动选择最低代价连接算法	未实现
+完整的 I/O、CPU、内存代价模型	未实现
+索引扫描路径代价选择	未实现
+例如：
+Optimizer::PushDownProjection(
+    std::shared_ptr&lt;Operator&gt; plan
+) {
+    if (!plan-&gt;children_.empty()) {
+        plan-&gt;children_[0] =
+            PushDown(std::move(plan-&gt;children_[0]));
+    }
+
+    return plan;
+}
+
+
+虽然函数名称是 PushDownProjection()，但实际代码只是递归优化子节点，并没有将 Projection 移到下层或者裁剪无用列。
+
+同理，虽然仓库定义了 JoinOrderAlgorithm::DP，但 ReorderJoin() 实际实现的连接重排算法只有 GREEDY。
+十六、如何在自己的 HuaDB 中观察查询优化？
+不需要修改源码，使用已有的 EXPLAIN 功能即可。
+实验一：关闭优化器
+SET enable_optimizer = 'false';
+
+EXPLAIN
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;
+
+
+观察未优化的物理计划。
+实验二：只观察谓词拆分及下推
+SET enable_optimizer = 'true';
+SET join_order_algorithm = 'none';
+
+EXPLAIN
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;
+
+
+此时不会进行贪心连接重排。
+实验三：启用连接顺序优化
+ANALYZE;
+
+SET join_order_algorithm = 'greedy';
+
+EXPLAIN
+SELECT orders.id, customers.name, regions.name
+FROM orders, customers, regions
+WHERE orders.cid = customers.id
+  AND customers.rid = regions.id
+  AND orders.amount &gt; 100;
+
+
+需要注意，源码中的默认配置是：
+bool enable_optimizer_ = true;
+
+JoinOrderAlgorithm join_order_algorithm_ =
+    JoinOrderAlgorithm::NONE;
+
+
+因此默认开启优化器，并不意味着默认开启连接重排。
+
+EXPLAIN 之所以能展示优化前后的计划，是因为 DatabaseEngine::Explain() 分别在调用 Optimize() 之前和之后调用了：
+plan-&gt;ToString();
+
+
+普通 EXPLAIN 在这一分支中只生成和打印计划，不会实际执行目标查询。
+十七、完整函数调用链总结
+客户端服务线程
+│
+└── Connection::SendQuery(sql)
+    │
+    └── DatabaseEngine::ExecuteSql()
+        │
+        ├── Parser.Parse()
+        │
+        ├── Binder::BindStatement()
+        │
+        ├── Planner::PlanQuery()
+        │   └── PlanSelect()
+        │       ├── PlanTableRef()
+        │       ├── PlanCrossJoin() / PlanJoin()
+        │       ├── PlanExpression()
+        │       └── 创建物理 Operator 树
+        │
+        ├── Optimizer::Optimize(plan)
+        │   │
+        │   ├── SplitPredicates()
+        │   │   ├── NormalizePredicate()
+        │   │   └── FlattenAnd()
+        │   │
+        │   ├── PushDown()
+        │   │   ├── PushDownFilter()
+        │   │   ├── CollectReferencedTables()
+        │   │   ├── CollectSubtreeTables()
+        │   │   ├── PushPredicateToSubtree()
+        │   │   └── RemapExpression()
+        │   │
+        │   └── ReorderJoin()
+        │       ├── FlattenJoinTree()
+        │       ├── GetLeafInfo()
+        │       │   └── Catalog::GetCardinality()
+        │       ├── ExtractJoinEdge()
+        │       ├── Catalog::GetDistinct()
+        │       ├── Greedy 代价估算
+        │       ├── 创建新的 JoinOperator
+        │       └── RemapExpression()
+        │
+        ├── 创建 ExecutorContext
+        │
+        ├── ExecutorFactory::CreateExecutor()
+        │
+        ├── executor-&gt;Init()
+        │
+        └── executor-&gt;Next()
+            └── 返回 Record
+
+
+最后，将整个 Lab5 放回你之前建立的数据库运行时模型中：
+
+Planner 决定初始执行方案，Optimizer 修改执行方案，ExecutorFactory 将方案实例化，Executor 真正执行方案。Catalog 为优化器提供估算依据，而 BufferPool、TableScan、TransactionManager 等内核服务则在实际查询执行时发挥作用。
+
+本次讲解中的代码调用关系来自仓库的 lab5 分支静态源码检查；示例表、逐步演示及记录数量为教学用数据与计算结果，没有将其冒充为实际运行 HuaDB 所采集的执行日志。</pre></details></aside><script>const T={"cross":"<div class=\"tree\"><div class=\"node\">Projection</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter · P1 AND P2 AND P3</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · true</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · true</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(orders)</div></div><div class=\"tree\"><div class=\"node\">SeqScan(customers)</div></div></div></div><div class=\"tree\"><div class=\"node\">SeqScan(regions)</div></div></div></div></div></div></div></div>","split":"<div class=\"tree\"><div class=\"node\">Projection</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter P3</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter P2</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter P1</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · true</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · true</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(orders)</div></div><div class=\"tree\"><div class=\"node\">SeqScan(customers)</div></div></div></div><div class=\"tree\"><div class=\"node\">SeqScan(regions)</div></div></div></div></div></div></div></div></div></div></div></div>","push0":"<div class=\"tree\"><div class=\"node\">Projection</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · customers.rid = regions.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · orders.cid = customers.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter(amount &gt; 100)</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(orders)</div></div></div></div><div class=\"tree\"><div class=\"node\">SeqScan(customers)</div></div></div></div><div class=\"tree\"><div class=\"node\">SeqScan(regions)</div></div></div></div></div></div>","opt":"<div class=\"tree\"><div class=\"node\">Projection</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · orders.cid = customers.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · customers.rid = regions.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(customers)</div></div><div class=\"tree\"><div class=\"node\">SeqScan(regions)</div></div></div></div><div class=\"tree\"><div class=\"node\">Filter(amount &gt; 100)</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(orders)</div></div></div></div></div></div></div></div>","p1":"<div class=\"tree\"><div class=\"node\">Projection</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter P3</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter P2</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · true</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · orders.cid = customers.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(orders)</div></div><div class=\"tree\"><div class=\"node\">SeqScan(customers)</div></div></div></div><div class=\"tree\"><div class=\"node\">SeqScan(regions)</div></div></div></div></div></div></div></div></div></div>","p2":"<div class=\"tree\"><div class=\"node\">Projection</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">Filter P3</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · customers.rid = regions.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">NestedLoopJoin · orders.cid = customers.id</div><div class=\"branches\"><div class=\"tree\"><div class=\"node\">SeqScan(orders)</div></div><div class=\"tree\"><div class=\"node\">SeqScan(customers)</div></div></div></div><div class=\"tree\"><div class=\"node\">SeqScan(regions)</div></div></div></div></div></div></div></div>"};
+const $=id=>document.getElementById(id);
+const states={push:3,g:2,exec:4,stage:3};
+const pushTitles=["拆分后的 Filter 链","连接谓词 P1 下推","连接谓词 P2 下推","单表谓词 P3 下推"];
+const pushNotes=["P1、P2、P3 分别由 FilterOperator 持有。","P1 引用 orders、customers，合并到下层内连接条件。","P2 引用 customers、regions，合并到上层内连接条件。","P3 仅引用 orders，因此在 orders 的 SeqScan 上方创建新的 FilterOperator。"];
+const pushTrees=[T.split,T.p1,T.p2,T.push0];
+function setControls(key,max){document.querySelector('[data-prev="'+key+'"]').disabled=states[key]===0;document.querySelector('[data-next="'+key+'"]').disabled=states[key]===max}
+function push(){let i=states.push;$("push-count").textContent=(i+1)+" / 4";$("push-content").innerHTML="<h3>"+pushTitles[i]+"</h3><p>"+pushNotes[i]+"</p>"+pushTrees[i];setControls("push",3)}
+function val(id){let n=Number($(id).value);return Math.max(1,Math.min(1000000,Math.floor(n)||1))}
+function calcGreedy(c,d){let names=["orders","customers","regions"], edges=[{a:0,b:1,v:Math.max(d[0],2)},{a:1,b:2,v:Math.max(2,d[2])}],degree=[1,2,1],seed=[0,1,2].sort((a,b)=>c[a]-c[b]||degree[b]-degree[a]||a-b)[0],used=[seed],rounds=[],card=c[seed];while(used.length<3){let candidates=[];for(let x=0;x<3;x++){if(used.includes(x))continue;let e=edges.find(e=>e.a===x&&used.includes(e.b)||e.b===x&&used.includes(e.a));if(e)candidates.push({x,div:e.v,cost:card*c[x]/e.v})}candidates.sort((a,b)=>a.cost-b.cost||a.x-b.x);let best=candidates[0];rounds.push({card,candidates,best});used.push(best.x);card=best.cost}return{names,seed,used,rounds,card}}
+function fmt(n){return Number(n.toFixed(3)).toString()}
+function greedy(){let o=val("o"),r=val("r");$("oc").max=o;$("ri").max=r;let oc=Math.min(val("oc"),o),ri=Math.min(val("ri"),r);let c=[o,2,r],q=calcGreedy(c,[oc,2,ri]),i=states.g;let body="";if(i===0){body="<h3>选择种子</h3>"+q.names.map((n,k)=>"<div class='output'>"+n+" · "+c[k]+(k===q.seed?"　选中":"")+"</div>").join("")}else if(i===1){body="<h3>候选代价</h3>"+q.rounds.map((round,k)=>"<div class='output'><b>第 "+(k+1)+" 轮</b>"+round.candidates.map(a=>"<p>"+q.names[a.x]+": "+fmt(round.card)+" × "+c[a.x]+" / "+a.div+" = "+fmt(a.cost)+(a===round.best?"　选中":"")+"</p>").join("")+"</div>").join("")}else{body="<h3>最终连接顺序</h3><div class='output'>("+q.names[q.used[0]]+" ⋈ "+q.names[q.used[1]]+") ⋈ "+q.names[q.used[2]]+"</div><p>估计基数："+fmt(q.card)+"</p>"}$("g-content").innerHTML=body;setControls("g",2)}
+const orders=[[101,1,80],[102,1,120],[103,2,200],[104,2,60],[105,1,150],[106,2,90]], customers=[[1,"Alice",10],[2,"Bob",20]],regions=[[10,"East"],[20,"West"],[30,"South"],[40,"North"]];
+function join(a,b,condition){let rows=[],pairs=0;for(let x of a)for(let y of b){pairs++;if(condition(x,y))rows.push([...x,...y])}return {rows,pairs}}
+const filtered=orders.filter(x=>x[2]>100), cr=join(customers,regions,(a,b)=>a[2]===b[0]), final=join(cr.rows,filtered,(a,b)=>a[0]===b[1]), projection=final.rows.map(x=>[x[5],x[1],x[4]]);
+const un1=join(orders,customers,()=>true),un2=join(un1.rows,regions,()=>true),unout=un2.rows.filter(x=>x[1]===x[3]&&x[5]===x[6]&&x[2]>100), pd1=join(filtered,customers,(x,y)=>x[1]===y[0]),pd2=join(pd1.rows,regions,(x,y)=>x[5]===y[0]);
+const stageTitles=["Planner 生成初始物理计划树","SplitPredicates 拆分谓词","PushDown 移动谓词","ReorderJoin 重新构建连接树"], stageTrees=[T.cross,T.split,T.push0,T.opt],pairs=[un1.pairs+un2.pairs,un1.pairs+un2.pairs,pd1.pairs+pd2.pairs,cr.pairs+final.pairs], outputs=[unout.length,unout.length,pd2.rows.length,projection.length];
+function stage(){let i=states.stage;$("stage-content").innerHTML="<h3>"+stageTitles[i]+"</h3>"+stageTrees[i]+"<div class='pair'><div class='output'>本例连接候选记录对数 <b>"+pairs[i]+"</b></div><div class='output'>最终查询结果数 <b>"+outputs[i]+"</b></div></div>";document.querySelectorAll("[data-stage]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.stage)===i)))}
+function table(head,rows){return "<div class='tablewrap'><table><thead><tr>"+head.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</tbody></table></div><div class='caption'>"+rows.length+" rows</div>"}
+const ch=["customers.id","customers.name","customers.rid"],rh=["regions.id","regions.name"],oh=["orders.id","orders.cid","orders.amount"];
+function execute(){let i=states.exec;let titles=["SeqScanExecutor::Next()","FilterExecutor::Next()","NestedLoopJoinExecutor::Next()","NestedLoopJoinExecutor::Next()","ProjectionExecutor::Next()"], notes=["读出三张基础表的记录。","把 orders 中 amount > 100 的记录保留下来。","customers 与 regions 按 rid = id 连接。","连接结果与通过筛选的 orders 进行等值连接。","读取重新映射后的列索引 5、1、4，构造最终输出记录。"], html=[table(ch,customers)+table(rh,regions)+table(oh,orders),table(oh,filtered),table([...ch,...rh],cr.rows),table([...ch,...rh,...oh],final.rows),table([oh[0],ch[1],rh[1]],projection)];$("exec-count").textContent=(i+1)+" / 5";$("exec-content").innerHTML="<h3>"+titles[i]+"</h3><p>"+notes[i]+"</p>"+html[i];setControls("exec",4)}
+const renders={push,g:greedy,exec:execute};document.querySelectorAll("[data-prev],[data-next]").forEach(b=>b.addEventListener("click",()=>{let k=b.dataset.prev||b.dataset.next;states[k]+=b.dataset.prev?-1:1;renders[k]()}));document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>{states.stage=Number(b.dataset.stage);stage()}));["o","oc","r","ri"].forEach(id=>$(id).addEventListener("input",greedy));$("g-reset").addEventListener("click",()=>{for(let [k,v] of Object.entries({o:6,oc:2,r:4,ri:4}))$(k).value=v;states.g=2;greedy()});push();greedy();execute();stage();</script></body></html>
