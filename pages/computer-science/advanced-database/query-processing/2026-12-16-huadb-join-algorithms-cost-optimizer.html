@@ -1,0 +1,471 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 三种连接算法：源码实现、代价估计与连接顺序优化</title><style>:root{color-scheme:light;--fg:#202b35;--line:#c9d2d9;--blue:#4387ce;--green:#16848d;--gold:#b67f27;--red:#b45353}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:24px 30px 65px;font:16px/1.8 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--fg);background:#fff}nav{border-bottom:1px solid var(--line);padding-bottom:14px;color:#64748b}a{color:#245f9a;overflow-wrap:anywhere}h1{font-size:25px;margin:42px 0 18px;line-height:1.45}h2{font-size:20px;margin:28px 0 12px}h3{font-size:18px}p{margin:12px 0}code{font-family:Consolas,monospace;font-size:.9em;background:#eff3f6;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{background:#f4f6f8;border:1px solid #dce3e8;padding:17px;border-radius:8px;overflow:auto;font:14px/1.6 Consolas,monospace;white-space:pre;tab-size:4}pre code{background:none;padding:0;overflow-wrap:normal}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce3e8;padding:9px;text-align:left;vertical-align:top}th{background:#f1f5f7}.tablewrap{overflow-x:auto;margin:15px 0}figure{margin:20px auto;padding:16px;border:1px solid var(--line);border-radius:9px;max-width:650px;background:#fbfcfd}figure svg{display:block;width:100%;height:auto}.node{text-align:center;border:1px solid #9eacb7;background:#f2f5f7;border-radius:6px;padding:9px 6px;line-height:1.45;overflow-wrap:anywhere}.node strong{font-size:14px}.node small{display:block;font-size:12px;margin-top:4px}.blue{background:#edf4fc!important;border-color:var(--blue)!important}.green{background:#e7f4f0!important;border-color:var(--green)!important}.gold{background:#fcf3e4!important;border-color:var(--gold)!important}.red{background:#fcecea!important;border-color:var(--red)!important}.blueText{color:var(--blue)}.greenText{color:var(--green)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.pair>*{min-width:0}.pair pre{font-size:12px}.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.frame{border:1px solid #9eacb7;padding:10px;border-radius:7px;margin:5px 0}.frame>.node,.frame>.pair,.frame>.nodes{margin-top:8px}.arrow{text-align:center;color:#667b8d;font-size:15px;line-height:1.5;padding:5px}.convert{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center}.bytes{display:flex;margin-top:8px}.bytes span{flex:1;border:1px solid #aab6bf;padding:10px 2px;text-align:center;font-size:12px}figcaption,.caption{color:#63717d;text-align:center;font-size:13px;margin-top:10px}button,select{font:inherit;border:1px solid #a8b5bf;background:#fff;color:inherit;border-radius:6px;padding:7px 10px;cursor:pointer}button[aria-pressed=true]{background:#e7f4f0;border-color:var(--green)}button:disabled{opacity:.4;cursor:default}select{display:block;width:100%}input[type=range]{width:100%;margin:15px 0;accent-color:#16848d}.mode{display:flex;gap:8px;flex-wrap:wrap}.matrix td,.matrix th{text-align:center;padding:9px 4px}.matrix .yes{color:var(--green);background:#e7f4f0}.matrix .no{color:var(--red);background:#fcecea}.matrix .picked{outline:3px solid var(--gold);outline-offset:-3px}.result{margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}aside{border-top:1px solid var(--line);font-size:13px;color:#63717d;margin-top:36px;padding-top:16px}@media(max-width:550px){body{padding:16px}figure{padding:10px}.node strong{font-size:12px}.node small{font-size:11px}.nodes{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{gap:6px}h1{font-size:22px}pre{font-size:12px}}@media print{nav,button,input,select{display:none}body{max-width:none;padding:0}figure,pre{break-inside:avoid}h1,h2{break-after:avoid}}.sim-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sim-head span{color:#64748b;font-size:13px}.interactive .pair button{width:100%}figure svg{max-width:580px;margin:auto;overflow:visible}figure svg text{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}button:focus-visible,input:focus-visible{outline:2px solid #4387ce;outline-offset:2px}.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:9px;align-items:start}.cols>*{min-width:0}.purple{background:#f1eafb!important;border-color:#9874cb!important}.chosen{border-width:2px!important}.node{margin:3px 0}.frame{height:100%}.redText{color:#b45353}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chips span{background:#eef2f5;border:1px solid #c9d2d9;padding:5px 8px;border-radius:4px;font-size:13px}.muted{color:#64748b}.bucket{display:grid;grid-template-columns:62px 20px 1fr;align-items:center;gap:6px;margin:4px 0}.formula{text-align:center;margin:24px 0;font-family:Cambria Math,serif;font-size:21px;display:flex;justify-content:center;align-items:center;gap:8px}.frac{display:inline-flex;flex-direction:column;align-items:center}.frac span:first-child{border-bottom:1px solid;padding:0 8px}.hat{position:relative}.hat:before{content:'^';position:absolute;left:40%;top:-.7em;font-size:.75em}.math{font-family:Cambria Math,serif;font-style:italic}.bar{height:9px;background:#edf1f4;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px}input[type=number]{width:100%;min-width:0;border:1px solid #a8b5bf;padding:7px;border-radius:4px;font:inherit}#decision label{display:block;margin:8px 0}#decision .mode label{margin:0}#decision .pair{margin:12px 0}button[aria-pressed=true]{background:#e7f4f0;border-color:#16848d}figure hr{border:0;border-top:1px solid #dce3e8;margin:16px 0}.candidate{padding:6px 0} @media(max-width:550px){.cols{gap:3px}.cols .frame{padding:4px}.cols .node{padding:5px 2px}.cols .node strong{font-size:10px}.cols .node small{font-size:10px}.formula{font-size:16px}}</style></head><body><nav><a href="../../../../index.html">返回知识库</a>　高级数据库 · 2026-12-16</nav><main><h1>一、结论：有连接代价估计，但没有基于代价的物理连接算法选择</h1>
+<p>我核查了 HuaDB 的 <code>course-final</code> 分支，当前最新提交仍为 <code>c42502e</code>。</p>
+<p>首先纠正一个容易混淆的地方：最终集成分支实现的三种连接算法是：</p>
+<div class="tablewrap"><table><thead><tr><th>连接算法</th><th>物理计划节点</th><th>物理执行器</th></tr></thead><tbody><tr><td>Nested Loop Join</td><td><code>NestedLoopJoinOperator</code></td><td><code>NestedLoopJoinExecutor</code></td></tr><tr><td>Sort-Merge Join</td><td><code>MergeJoinOperator</code></td><td><code>MergeJoinExecutor</code></td></tr><tr><td>Hash Join</td><td><code>HashJoinOperator</code></td><td><code>HashJoinExecutor</code></td></tr></tbody></table></div>
+<p>不是 Index Nested Loop Join。</p>
+<p>其次，仓库实际上存在两种不同的决策机制。</p>
+<div class="tablewrap"><table><thead><tr><th>决策内容</th><th>当前实现</th></tr></thead><tbody><tr><td>选择哪种物理连接算法</td><td>默认 Nested Loop，或者通过 <code>SET force_join</code> 人工指定</td></tr><tr><td>多张表按照什么顺序连接</td><td>支持基于基数估计的 Greedy 贪心优化</td></tr><tr><td>估计三种连接算法各自的执行代价</td><td>未实现</td></tr><tr><td>自动选择代价最低的物理连接算法</td><td>未实现</td></tr></tbody></table></div>
+<p>也就是说，<strong>当前仓库实现了连接算法、连接顺序优化以及执行行为观测，但没有将三种连接算法整合到统一的基于代价的物理优化器中。</strong></p>
+<h1>二、三种连接算法在数据库运行架构中的位置</h1>
+<figure><div class="node "><strong>SQL</strong><small>SELECT * FROM A JOIN B ON A.k=B.k</small></div><div class="arrow">↓ </div><div class="node "><strong>Parser → Binder</strong></div><div class="arrow">↓ </div><div class="frame"><strong>Planner::PlanJoin()</strong><figcaption>根据 force_join_ 和连接条件选择</figcaption><div class="cols" style="--n:3"><div><div class="node blue"><strong>none</strong></div><div class="arrow">↓ </div><div class="node blue"><strong>NestedLoop</strong></div></div><div><div class="node green"><strong>merge</strong></div><div class="arrow">↓ </div><div class="node green"><strong>MergeJoin</strong></div></div><div><div class="node purple"><strong>hash</strong></div><div class="arrow">↓ </div><div class="node purple"><strong>HashJoin</strong></div></div></div></div><div class="arrow">↓ </div><div class="node blue"><strong>Optimizer::Optimize()</strong><small>谓词拆分 / 下推 / 连接顺序优化<br>不比较三种物理连接算法的代价</small></div><div class="arrow">↓ </div><div class="node "><strong>ExecutorFactory::CreateExecutor()</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:3"><div><div class="node blue"><strong>NestedLoop</strong><small>Executor</small></div></div><div><div class="node green"><strong>MergeJoin</strong><small>Executor</small></div></div><div><div class="node purple"><strong>HashJoin</strong><small>Executor</small></div></div></div></figure>
+<p>注意连接算法的选择发生在 <strong>Planner 阶段</strong>，甚至早于 Optimizer 阶段。</p>
+<h1>三、究竟是在哪里选择连接算法的？</h1>
+<h2>3.1 DatabaseEngine 保存连接算法配置</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.h#L102-L105" target="_blank" rel="noopener">源码：database_engine.h · L102–105</a></p>
+<pre data-language="cpp"><code>ForceJoin force_join_ = ForceJoin::NONE;
+
+JoinOrderAlgorithm join_order_algorithm_ =
+    DEFAULT_JOIN_ORDER_ALGORITHM;
+
+bool enable_optimizer_ = true;
+
+bool enable_projection_pushdown_ = false;</code></pre>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/planner/planner.h" target="_blank" rel="noopener">源码：planner.h</a></p>
+<pre data-language="cpp"><code>enum class ForceJoin {
+    NONE,
+    MERGE,
+    HASH
+};</code></pre>
+<p>用户可以通过以下 SQL 修改配置：</p>
+<pre data-language="sql"><code>SET force_join = none;
+SET force_join = merge;
+SET force_join = hash;</code></pre>
+<p>DatabaseEngine 在生成查询计划时，将这个配置传递给 Planner。</p>
+<pre data-language="cpp"><code>Planner planner(force_join_);
+
+auto plan = planner.PlanQuery(*statement);</code></pre>
+<h2>3.2 Planner::PlanJoin() 选择连接实现</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/planner/planner.cpp#L518-L567" target="_blank" rel="noopener">源码：planner.cpp · L518–567</a></p>
+<p>下面是提取后的核心逻辑，省略了表达式类型检查等细节：</p>
+<pre data-language="cpp"><code>std::shared_ptr&lt;Operator&gt;
+Planner::PlanJoin(const JoinRef &amp;ref) {
+
+    auto left = PlanTableRef(*ref.left_);
+    auto right = PlanTableRef(*ref.right_);
+
+    const auto join_condition =
+        PlanExpression(*ref.condition_, {left, right});
+
+    // 检查是否满足强制连接算法的适用条件
+
+    if (force_join_ == ForceJoin::HASH &amp;&amp; comparable) {
+        return std::make_shared&lt;HashJoinOperator&gt;(
+            ...
+        );
+    }
+
+    if (force_join_ == ForceJoin::MERGE
+        &amp;&amp; comparable &amp;&amp; lt == rt) {
+
+        // 为左右输入分别添加排序算子
+
+        return std::make_shared&lt;MergeJoinOperator&gt;(
+            ...
+        );
+    }
+
+    // 默认连接算法
+    return std::make_shared&lt;NestedLoopJoinOperator&gt;(
+        ...
+    );
+}</code></pre>
+<p>整个函数没有读取表的基数、页面数量、缓冲区大小等统计信息来比较三种算法的代价。</p>
+<p>它主要根据以下条件进行选择。</p>
+<figure id="decision"><h3>Planner::PlanJoin() 决策模拟</h3><label>force_join 配置</label><div class="mode" id="force"><button type="button" data-v="none" aria-pressed="true">none</button><button type="button" data-v="merge" aria-pressed="false">merge</button><button type="button" data-v="hash" aria-pressed="false">hash</button></div><div class="pair"><label>连接条件<select id="cond"><option value="equal">单一跨表列等值条件</option><option value="other">非等值条件</option><option value="compound">复合条件</option></select></label><label>连接键类型<select id="type"><option value="same">相同且受支持</option><option value="different">不同但可比较</option><option value="incompatible">不满足可比较检查</option></select></label></div><label>连接类型</label><div class="mode"><label><input type="radio" name="inner" value="inner" checked> INNER JOIN</label><label><input type="radio" name="inner" value="outer"> OUTER JOIN</label></div><div id="decision-view" aria-live="polite"></div><figcaption>根据 PlanJoin() 的实际分支条件计算，省略具体列绑定过程。</figcaption></figure>
+<p>因此，更准确地说，它不是完全写死，而是<strong>人工配置驱动的物理算法选择，附带适用性检查和回退规则</strong>。</p>
+<h1>四、三种连接算法如何对应物理计划树？</h1>
+<p>使用同一条 SQL：</p>
+<pre data-language="sql"><code>SELECT *
+FROM A JOIN B ON A.k = B.k;</code></pre>
+<figure><div class="cols" style="--n:3"><div><div class="frame"><strong>Nested Loop</strong><div class="node "><strong>Projection</strong></div><div class="arrow">↓ </div><div class="node blue"><strong>NestedLoop</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node "><strong>SeqScan</strong><small>A</small></div></div><div><div class="node "><strong>SeqScan</strong><small>B</small></div></div></div></div></div><div><div class="frame"><strong>Sort-Merge</strong><div class="node "><strong>Projection</strong></div><div class="arrow">↓ </div><div class="node green"><strong>MergeJoin</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node gold"><strong>OrderBy</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScan</strong><small>A</small></div></div><div><div class="node gold"><strong>OrderBy</strong></div><div class="arrow">↓ </div><div class="node "><strong>SeqScan</strong><small>B</small></div></div></div></div></div><div><div class="frame"><strong>Hash Join</strong><div class="node "><strong>Projection</strong></div><div class="arrow">↓ </div><div class="node purple"><strong>HashJoin</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node "><strong>SeqScan</strong><small>A</small></div><figcaption>Probe</figcaption></div><div><div class="node "><strong>SeqScan</strong><small>B</small></div><figcaption>Build</figcaption></div></div></div></div></div></figure>
+<p>随后，ExecutorFactory 根据节点类型，实例化对应的执行器。</p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/executor_factory.h#L87-L107" target="_blank" rel="noopener">源码：executor_factory.h · L87–107</a></p>
+<pre data-language="cpp"><code>switch (plan-&gt;GetType()) {
+
+    case OperatorType::NESTEDLOOP:
+        // 递归创建左右子执行器
+        return std::make_unique&lt;NestedLoopJoinExecutor&gt;(...);
+
+    case OperatorType::MERGEJOIN:
+        // 递归创建左右子执行器
+        return std::make_unique&lt;MergeJoinExecutor&gt;(...);
+
+    case OperatorType::HASHJOIN:
+        // 递归创建左右子执行器
+        return std::make_unique&lt;HashJoinExecutor&gt;(...);
+}</code></pre>
+<p>ExecutorFactory 并不负责选择算法，它只是执行物理计划中已经做出的选择。</p>
+<h1>五、三种算法的具体实现代码</h1>
+<p>下面使用同一组数据理解三种执行器内部的行为。</p>
+<div class="cols" style="--n:2"><div><div class="frame"><strong>表 A</strong><table><thead><tr><th>k</th><th>tag</th></tr></thead><tbody><tr><td>3</td><td>A3</td></tr><tr><td>1</td><td>A1</td></tr><tr><td>2</td><td>A2</td></tr></tbody></table></div></div><div><div class="frame"><strong>表 B</strong><table><thead><tr><th>k</th><th>tag</th></tr></thead><tbody><tr><td>2</td><td>B2a</td></tr><tr><td>1</td><td>B1</td></tr><tr><td>2</td><td>B2b</td></tr><tr><td>4</td><td>B4</td></tr></tbody></table></div></div></div>
+<p>连接条件为 <code>A.k = B.k</code>，正确的连接结果包含三条记录。</p>
+<h2>5.1 Nested Loop Join：嵌套循环连接</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/nested_loop_join_executor.cpp#L10-L46" target="_blank" rel="noopener">源码：nested_loop_join_executor.cpp · L10–46</a></p>
+<p>第一次调用 <code>Next()</code> 时，先将左输入全部物化到内存。</p>
+<pre data-language="cpp"><code>std::vector&lt;std::shared_ptr&lt;Record&gt;&gt; left_records;
+
+while (auto record = children_[0]-&gt;Next()) {
+    left_records.push_back(std::move(record));
+}</code></pre>
+<p>然后对左侧每一条记录，重新初始化右侧执行器并扫描右输入。</p>
+<pre data-language="cpp"><code>for (const auto &amp;left_record : left_records) {
+
+    children_[1]-&gt;Init();
+
+    while (auto right_record = children_[1]-&gt;Next()) {
+
+        if (plan_-&gt;join_condition_) {
+            const Value predicate =
+                plan_-&gt;join_condition_-&gt;EvaluateJoin(
+                    left_record, right_record
+                );
+
+            if (predicate.IsNull()
+                || predicate.GetType() != Type::BOOL
+                || !predicate.GetValue&lt;bool&gt;()) {
+                continue;
+            }
+        }
+
+        auto joined =
+            std::make_shared&lt;Record&gt;(*left_record);
+
+        joined-&gt;Append(*right_record);
+
+        results_.push_back(std::move(joined));
+    }
+}</code></pre>
+<p>这里最重要的代码就是：</p>
+<pre data-language="cpp"><code>children_[1]-&gt;Init();</code></pre>
+<p>每次外层循环更换左侧记录，都将右侧扫描器重新初始化，从头扫描右输入。</p>
+<figure class="interactive" id="nlj"><div class="sim-head"><strong id="nlj-title">NestedLoopJoinExecutor</strong><span id="nlj-count"></span></div><div id="nlj-view"></div><label class="sr" for="nlj-slider">步骤</label><input id="nlj-slider" type="range" min="0" max="11" step="1" value="0"><div class="pair"><button id="nlj-prev">上一步</button><button id="nlj-next">下一步</button></div><figcaption>按源码中的两层循环计算。初始状态为第一次比较完成后。</figcaption></figure>
+<p>最后，执行器通过以下代码逐条返回已经计算好的连接结果。</p>
+<pre data-language="cpp"><code>if (next_result_ &gt;= results_.size()) {
+    return nullptr;
+}
+
+return results_[next_result_++];</code></pre>
+<p>所以仓库中的 Nested Loop Join 实际上是：</p>
+<p><strong>左表物化 + 右输入反复扫描 + 连接结果全部物化。</strong></p>
+<p>虽然对外提供火山模型的 <code>Next()</code> 接口，但是第一次调用 <code>Next()</code> 就完成了全部连接计算，并非真正逐条流式产生结果。</p>
+<h2>5.2 Sort-Merge Join：排序归并连接</h2>
+<p>这一算法由两个阶段组成，而且由两个不同的执行器负责。</p>
+<figure><div class="node green"><strong>MergeJoinExecutor</strong><small>执行归并</small></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node gold"><strong>OrderByExecutor</strong><small>1, 2, 3</small></div><div class="arrow">↓ </div><div class="node "><strong>SeqScan(A)</strong><small>3, 1, 2</small></div></div><div><div class="node gold"><strong>OrderByExecutor</strong><small>1, 2, 2, 4</small></div><div class="arrow">↓ </div><div class="node "><strong>SeqScan(B)</strong><small>2, 1, 2, 4</small></div></div></div></figure>
+<p><strong>第一阶段：OrderByExecutor 排序</strong></p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/orderby_executor.cpp" target="_blank" rel="noopener">源码：orderby_executor.cpp</a></p>
+<pre data-language="cpp"><code>while (auto record = children_[0]-&gt;Next()) {
+    records_.push_back(std::move(record));
+}
+
+std::stable_sort(
+    records_.begin(),
+    records_.end(),
+    /* 根据 ORDER BY 表达式比较 */
+);</code></pre>
+<p>这里实际使用的是 C++ 标准库的内存稳定排序，并不是课件中的外部归并排序。</p>
+<p><strong>第二阶段：MergeJoinExecutor 归并</strong></p>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/merge_join_executor.cpp#L17-L84" target="_blank" rel="noopener">源码：merge_join_executor.cpp · L17–84</a></p>
+<p>首先取得左右两个已经排好序的输入。</p>
+<pre data-language="cpp"><code>while (auto record = children_[0]-&gt;Next()) {
+    left_records.push_back(std::move(record));
+}
+
+while (auto record = children_[1]-&gt;Next()) {
+    right_records.push_back(std::move(record));
+}</code></pre>
+<p>随后使用两个游标执行归并：</p>
+<pre data-language="cpp"><code>size_t left_pos = 0;
+size_t right_pos = 0;
+
+while (left_pos &lt; left_records.size()
+    &amp;&amp; right_pos &lt; right_records.size()) {
+
+    const Value left_key =
+        plan_-&gt;left_key_-&gt;Evaluate(
+            left_records[left_pos]
+        );
+
+    const Value right_key =
+        plan_-&gt;right_key_-&gt;Evaluate(
+            right_records[right_pos]
+        );
+
+    // 省略 NULL 检查
+
+    if (left_key.Less(right_key)) {
+        ++left_pos;
+        continue;
+    }
+
+    if (right_key.Less(left_key)) {
+        ++right_pos;
+        continue;
+    }
+
+    // 键相等：收集两侧相同键的记录组
+}</code></pre>
+<p>键相等时，并不是简单地将两个游标各移动一次，而是找到左右两边所有相同键的记录，再计算两个记录组的笛卡尔积。</p>
+<pre data-language="cpp"><code>for (size_t i = left_begin; i &lt; left_pos; ++i) {
+
+    for (size_t j = right_begin; j &lt; right_pos; ++j) {
+
+        auto joined =
+            std::make_shared&lt;Record&gt;(*left_records[i]);
+
+        joined-&gt;Append(*right_records[j]);
+
+        results_.push_back(std::move(joined));
+    }
+}</code></pre>
+<p>下面是实际归并逻辑的简化模拟。</p>
+<figure class="interactive" id="merge"><div class="sim-head"><strong id="merge-title">MergeJoinExecutor</strong><span id="merge-count"></span></div><div id="merge-view"></div><label class="sr" for="merge-slider">步骤</label><input id="merge-slider" type="range" min="0" max="2" step="1" value="0"><div class="pair"><button id="merge-prev">上一步</button><button id="merge-next">下一步</button></div></figure>
+<h2>5.3 Hash Join：哈希连接</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/executors/hash_join_executor.cpp#L28-L60" target="_blank" rel="noopener">源码：hash_join_executor.cpp · L28–60</a></p>
+<p>这是三个执行器中，输出方式最接近真正流水线执行的一个。</p>
+<p><strong>第一阶段：Init() 构建哈希表</strong></p>
+<pre data-language="cpp"><code>void HashJoinExecutor::Init() {
+
+    // 省略状态初始化
+
+    children_[0]-&gt;Init();
+    children_[1]-&gt;Init();
+
+    while (auto record = children_[1]-&gt;Next()) {
+
+        auto key = MakeKey(
+            plan_-&gt;right_key_-&gt;Evaluate(record)
+        );
+
+        if (key) {
+            buckets_[*key].push_back(
+                std::move(record)
+            );
+        }
+    }
+}</code></pre>
+<p>注意：代码固定使用右输入构建哈希表，并没有比较左右输入的数据量，然后自动选择较小的一侧。</p>
+<p><code>buckets_</code> 中的每个键对应一组记录，因此能够正确保留重复连接键。</p>
+<p><strong>第二阶段：Next() 探测哈希表</strong></p>
+<pre data-language="cpp"><code>while (true) {
+
+    if (matches_ &amp;&amp; match_pos_ &lt; matches_-&gt;size()) {
+
+        auto joined =
+            std::make_shared&lt;Record&gt;(*current_left_);
+
+        joined-&gt;Append(*(*matches_)[match_pos_++]);
+
+        return joined;
+    }
+
+    matches_ = nullptr;
+    match_pos_ = 0;
+
+    current_left_ = children_[0]-&gt;Next();
+
+    if (!current_left_) {
+        return nullptr;
+    }
+
+    const auto key = MakeKey(
+        plan_-&gt;left_key_-&gt;Evaluate(current_left_)
+    );
+
+    if (!key) continue;
+
+    const auto it = buckets_.find(*key);
+
+    if (it != buckets_.end()) {
+        matches_ = &amp;it-&gt;second;
+    }
+}</code></pre>
+<figure class="interactive" id="hash"><div class="sim-head"><strong id="hash-title">Build · Init()</strong><span id="hash-count"></span></div><div id="hash-view"></div><label class="sr" for="hash-slider">步骤</label><input id="hash-slider" type="range" min="0" max="7" step="1" value="0"><div class="pair"><button id="hash-prev">上一步</button><button id="hash-next">下一步</button></div></figure>
+<p>Hash Join 不需要像 Nested Loop 和 Merge Join 一样，预先保存全部连接结果。每次 <code>Next()</code> 可以直接向父算子返回一条匹配记录，并保留当前探测进度。</p>
+<h1>六、三种物理执行器的工程实现区别</h1>
+<p>令左、右输入记录数分别为 <span class="math">N,M</span>，连接结果记录数为 <span class="math">K</span>。</p>
+<div class="tablewrap"><table><thead><tr><th>对比维度</th><th>Nested Loop</th><th>Sort-Merge</th><th>Hash Join</th></tr></thead><tbody><tr><td>输入准备</td><td>物化左输入</td><td>两侧排序并物化</td><td>右侧构建哈希表</td></tr><tr><td>核心算法</td><td>双层循环</td><td>双游标归并</td><td>哈希查找</td></tr><tr><td>重复键处理</td><td>逐条匹配</td><td>匹配组笛卡尔积</td><td>哈希桶存储记录集合</td></tr><tr><td>主要时间复杂度</td><td><span class="math">O(NM+K)</span></td><td><span class="math">O(Nlog N+Mlog M+K)</span></td><td>期望 <span class="math">O(N+M+K)</span></td></tr><tr><td>主要额外空间</td><td><span class="math">O(N+K)</span></td><td><span class="math">O(N+M+K)</span></td><td><span class="math">O(M)</span></td></tr><tr><td>结果全部物化</td><td>是</td><td>是</td><td>否</td></tr><tr><td>返回首条结果前</td><td>完成整个连接</td><td>完成排序及归并</td><td>完成右侧 Build，再探测</td></tr><tr><td>超内存时外部处理</td><td>未见专门机制</td><td>未实现外部排序</td><td>未实现 Grace Hash Join</td></tr></tbody></table></div>
+<p>复杂度是在简单扫描输入、固定成本键比较等假设下，对当前实现的主要算法开销进行的分析，并非仓库内部实际使用的代价公式。</p>
+<h1>七、仓库中到底有没有计算执行代价？</h1>
+<p>有计算估计量的代码，但它用在<strong>多表连接顺序优化</strong>，而不是三种物理连接算法的选择。</p>
+<p>这是两个不同的优化维度。</p>
+<figure><div class="cols" style="--n:2"><div><div class="frame"><strong>连接顺序优化</strong><div class="node blue"><strong>Join</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node blue"><strong>Join</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:2"><div><div class="node "><strong>A</strong></div></div><div><div class="node "><strong>B</strong></div></div></div></div><div><div class="node "><strong>C</strong></div></div></div><figcaption>(A ⋈ B) ⋈ C</figcaption><p>决定先连接哪两张表。</p><p class='greenText'>仓库支持 Greedy</p></div></div><div><div class="frame"><strong>物理算法优化</strong><div class="node "><strong>A ⋈ B</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:3"><div><div class="node gold"><strong>NLJ</strong></div></div><div><div class="node gold"><strong>SMJ</strong></div></div><div><div class="node gold"><strong>HJ</strong></div></div></div><div class="arrow">↓ </div><div class="node red"><strong>Min(Cost)</strong></div><p>决定使用哪种连接算法。</p><p class='redText'>仓库尚未实现</p></div></div></div></figure>
+<h2>7.1 首先通过 ANALYZE 获取统计信息</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L623-L671" target="_blank" rel="noopener">源码：DatabaseEngine::Analyze() · L623–671</a></p>
+<pre data-language="sql"><code>ANALYZE A;
+ANALYZE B;
+ANALYZE C;</code></pre>
+<p>内部真正执行了表扫描，统计记录数量以及各列不同值的数量。</p>
+<pre data-language="cpp"><code>while (auto record = scan-&gt;GetNextRecord()) {
+
+    for (size_t i = 0; i &lt; columns.size(); i++) {
+
+        value_set[i].insert(
+            record-&gt;GetValue(
+                columns[i].GetColumnIndex()
+            )
+        );
+    }
+
+    record_count++;
+}
+
+catalog_-&gt;SetCardinality(
+    table_name,
+    record_count
+);</code></pre>
+<p>然后统计不同值数量：</p>
+<pre data-language="cpp"><code>catalog_-&gt;SetDistinct(
+    table_name,
+    columns[i].name_,
+    value_set[i].size()
+);</code></pre>
+<p>于是 Catalog 中就有了 Greedy 算法需要的两类信息：</p>
+<ul><li>Cardinality：关系中的记录数量。</li><li>Distinct：某列不同值的数量。</li></ul>
+<h2>7.2 Optimizer::ReorderJoin() 计算估计量</h2>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/optimizer/optimizer.cpp#L560-L729" target="_blank" rel="noopener">源码：optimizer.cpp · L560–729</a></p>
+<p>核心代码：</p>
+<pre data-language="cpp"><code>const double cost =
+    current_cardinality
+    * leaf_infos[candidate].cardinality
+    / divisor;
+
+if (cost &lt; best_cost) {
+    best_cost = cost;
+    best = candidate;
+}</code></pre>
+<p>其中 <code>divisor</code> 对于单个等值连接条件，取两个连接列不同值数量的最大值。</p>
+<p>数学上对应：</p>
+<div class="formula" role="math" aria-label="连接输出基数估计等于 R 与 S 的基数乘积除以两个连接列不同值数量的最大值"><span class="math">|<span class="hat">R⋈S</span>| = </span><span class="frac"><span>|R| × |S|</span><span>max(V(R,k), V(S,k))</span></span></div>
+<p>这里的 <code>cost</code> 实际是<strong>连接输出基数估计</strong>，即预估连接之后会产生多少条记录。</p>
+<p>它并不是磁盘 I/O 次数、CPU 运算时间或者内存使用量意义上的完整物理执行代价。</p>
+<h2>7.3 使用具体数据理解 Greedy</h2>
+<p>假设三张表均按照字段 k 进行连接，并且 A 与 B、C 都有连接条件。</p>
+<figure id="greedy"><h3>HuaDB Greedy 连接顺序计算器</h3><figcaption>连接条件：A.k = B.k AND A.k = C.k</figcaption><table><thead><tr><th>表</th><th>Cardinality</th><th>Distinct(k)</th></tr></thead><tbody><tr><td>A</td><td><input aria-label="A Cardinality" id="gAn" type="number" min="1" step="1" value="100"></td><td><input aria-label="A Distinct(k)" id="gAv" type="number" min="1" step="1" value="100"></td></tr><tr><td>B</td><td><input aria-label="B Cardinality" id="gBn" type="number" min="1" step="1" value="1000"></td><td><input aria-label="B Distinct(k)" id="gBv" type="number" min="1" step="1" value="500"></td></tr><tr><td>C</td><td><input aria-label="C Cardinality" id="gCn" type="number" min="1" step="1" value="5000"></td><td><input aria-label="C Distinct(k)" id="gCv" type="number" min="1" step="1" value="1000"></td></tr></tbody></table><div id="greedy-view" aria-live="polite"></div><figcaption>按仓库中 Greedy 的基数估计、连接边约束及最小关系优先规则计算，仅演示三表单列等值连接。</figcaption></figure>
+<p>特别关注优化器最终构造连接节点的代码：</p>
+<pre data-language="cpp"><code>current = std::make_shared&lt;NestedLoopJoinOperator&gt;(
+    std::make_shared&lt;ColumnList&gt;(output_columns),
+    current,
+    right_plan,
+    std::move(join_condition),
+    JoinType::INNER
+);</code></pre>
+<p><strong>即使通过代价估计优化了多表连接顺序，最终重新构造的仍然是 NestedLoopJoinOperator。</strong></p>
+<p>这里没有再进行一次物理连接算法选择。</p>
+<p>另外，当前 Greedy 实现只针对满足特定条件的 Nested Loop 内连接树进行重排，例如至少三张表、可识别的基础表扫描以及足够的等值连接边。虽然配置中定义了 <code>DP</code>，但没有发现对应的动态规划连接顺序搜索实现。</p>
+<h1>八、你们小组的连接算法对照实验是如何实现的？</h1>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/scripts/benchmark_course.py#L70-L91" target="_blank" rel="noopener">源码：scripts/benchmark_course.py · L70–91</a></p>
+<p>核心代码：</p>
+<pre data-language="python"><code>methods = [
+    (&quot;none&quot;, &quot;NestedLoop&quot;),
+    (&quot;merge&quot;, &quot;MergeJoin&quot;),
+    (&quot;hash&quot;, &quot;HashJoin&quot;)
+]
+
+random.Random(repeat).shuffle(methods)
+
+for force, name in methods:
+
+    sql = setup + [
+        &quot;SET enable_optimizer = false;&quot;,
+        f&quot;SET force_join = {force};&quot;,
+        f&quot;SET buffer_capacity = {args.join_capacity};&quot;,
+        &quot;flush;&quot;,
+        &quot;SET enable_profile = true;&quot;,
+        query
+    ]
+
+    metrics, nodes = parse_profile(
+        run(sql, args.timeout),
+        expected,
+        2
+    )</code></pre>
+<p>这就解释了为什么实验能够比较三个算法。</p>
+<figure><div class="node "><strong>相同的数据、SQL 与缓存容量</strong><small>enable_optimizer = false</small></div><div class="arrow">↓ </div><div class="cols" style="--n:3"><div><div class="node blue"><strong>SET force_join</strong><small>none<br>NestedLoop</small></div><div class="arrow">↓ </div><div class="node blue"><strong>实际执行</strong></div></div><div><div class="node green"><strong>SET force_join</strong><small>merge<br>MergeJoin</small></div><div class="arrow">↓ </div><div class="node green"><strong>实际执行</strong></div></div><div><div class="node purple"><strong>SET force_join</strong><small>hash<br>HashJoin</small></div><div class="arrow">↓ </div><div class="node purple"><strong>实际执行</strong></div></div></div><div class="arrow">↓ </div><div class="node gold"><strong>ProfileExecutor + 内核观测</strong><small>耗时 / 磁盘访问 / 算子调用 / 输出记录</small></div></figure>
+<p>这里实际上是人为构造的控制变量实验：</p>
+<ul><li>固定相同的数据和 SQL。</li><li>关闭查询优化器，排除优化变换的干扰。</li><li>强制选择三种不同的连接算法。</li><li>使用观测功能统计真实执行行为。</li><li>校验实际使用的算法及查询结果是否正确。</li></ul>
+<p>这些统计数据是<strong>执行之后测量得到的真实指标</strong>，不是执行之前由优化器计算的预测代价。</p>
+<h1>九、你可以在服务器直接验证</h1>
+<p>假设已有两张包含字段 k 的表 A、B。</p>
+<pre data-language="sql"><code>SET enable_optimizer = false;
+
+SET force_join = none;
+
+EXPLAIN (planner)
+SELECT * FROM A JOIN B ON A.k = B.k;
+
+SET force_join = merge;
+
+EXPLAIN (planner)
+SELECT * FROM A JOIN B ON A.k = B.k;
+
+SET force_join = hash;
+
+EXPLAIN (planner)
+SELECT * FROM A JOIN B ON A.k = B.k;</code></pre>
+<p>可以直接比较三棵物理计划树。</p>
+<p>如果希望查看实际执行器的运行行为，则开启：</p>
+<pre data-language="sql"><code>SET enable_profile = true;
+
+SELECT * FROM A JOIN B ON A.k = B.k;</code></pre>
+<p>验证连接顺序优化则使用三张表：</p>
+<pre data-language="sql"><code>ANALYZE A;
+ANALYZE B;
+ANALYZE C;
+
+SET force_join = none;
+SET enable_optimizer = true;
+SET join_order_algorithm = greedy;
+SET enable_optimizer_trace = true;
+
+EXPLAIN (optimizer)
+SELECT *
+FROM A, B, C
+WHERE A.k = B.k AND B.k = C.k;</code></pre>
+<p>这时能够看到贪心算法的 <code>Greedy seed</code>、<code>Candidate</code>、<code>Selected</code> 等决策信息。</p>
+<h1>十、与完整的基于代价的优化器相比，还缺少什么？</h1>
+<p>一个完整的物理查询优化器应该进一步实现如下机制。</p>
+<figure><div class="node "><strong>逻辑连接节点 A ⋈ B</strong></div><div class="arrow">↓ </div><div class="cols" style="--n:3"><div><div class="node blue"><strong>NestedLoop</strong></div><div class="arrow">↓ </div><div class="node blue"><strong>Cost_NLJ</strong></div></div><div><div class="node green"><strong>Sort-Merge</strong></div><div class="arrow">↓ </div><div class="node green"><strong>Cost_SMJ</strong></div></div><div><div class="node purple"><strong>Hash Join</strong></div><div class="arrow">↓ </div><div class="node purple"><strong>Cost_HJ</strong></div></div></div><div class="arrow">↓ </div><div class="node gold"><strong>比较所有可行算法的估计代价</strong><small>当前仓库缺失的部分</small></div><div class="arrow">↓ </div><div class="node green"><strong>选择最低代价的物理计划</strong><small>ExecutorFactory 实例化</small></div></figure>
+<p>要实现这个机制，就需要将 Catalog 统计信息、页面数量、缓存容量、排序开销、哈希表内存开销以及连接结果基数等纳入统一代价模型。</p>
+<p>然后由优化器枚举可行的物理连接算子，计算并比较代价。</p>
+<p>目前你们的仓库已经具备了三种候选执行器、部分统计信息和运行时观测功能，但还没有建立这个统一的自动选择机制。</p>
+<h2>十一、最终源码索引</h2>
+<div class="tablewrap"><table><thead><tr><th>文件</th><th>关键函数</th><th>职责</th></tr></thead><tbody><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/database/database_engine.cpp" target="_blank" rel="noopener">database_engine.cpp</a></td><td><code>VariableSet()</code></td><td>接收算法配置</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/planner/planner.cpp" target="_blank" rel="noopener">planner.cpp</a></td><td><code>PlanJoin()</code></td><td>选择物理连接节点</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/optimizer/optimizer.cpp" target="_blank" rel="noopener">optimizer.cpp</a></td><td><code>ReorderJoin()</code></td><td>估计基数、优化连接顺序</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/executor_factory.h" target="_blank" rel="noopener">executor_factory.h</a></td><td><code>Build()</code></td><td>创建对应执行器</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/nested_loop_join_executor.cpp" target="_blank" rel="noopener">nested_loop_join_executor.cpp</a></td><td><code>Next()</code></td><td>嵌套循环连接</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/orderby_executor.cpp" target="_blank" rel="noopener">orderby_executor.cpp</a></td><td><code>Next()</code></td><td>内存排序</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/merge_join_executor.cpp" target="_blank" rel="noopener">merge_join_executor.cpp</a></td><td><code>Next()</code></td><td>归并连接</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/hash_join_executor.cpp" target="_blank" rel="noopener">hash_join_executor.cpp</a></td><td><code>Init()</code>、<code>Next()</code></td><td>哈希表构建、探测</td></tr><tr><td><a href="https://github.com/q3483109023/huadb/blob/course-final/scripts/benchmark_course.py" target="_blank" rel="noopener">benchmark_course.py</a></td><td><code>join_bench()</code></td><td>三种算法的控制变量实验</td></tr></tbody></table></div>
+<p>本次结论来自当前最终集成分支的静态源码核查，没有修改仓库或重新运行实验。另一个工程上的限制是，<code>force_join_</code> 和 <code>join_order_algorithm_</code> 都是共享 DatabaseEngine 的成员变量，而不是独立的会话配置对象，因此不同客户端同时修改这些配置时，也可能互相影响。</p>
+<p><strong>总结：你们实现的是三种可切换的物理连接算法，以及基于统计信息的贪心连接顺序优化，而不是基于代价自动选择物理连接算法的完整 CBO（Cost-Based Optimizer）。</strong></p></main><aside>归档说明（非原回复正文）：正文、标题、代码、公式、表格及源码链接按会话手工迁移。图解采用独立 HTML/CSS 等效重建，五处交互保留选择、滑块、前后步进与实时计算。已验证示例连接结果、算法决策分支和默认 Greedy 估计量；尚未进行独立逐字自动比对、浏览器实测或像素级比对。</aside><script>const left=[{"k":3,"t":"A3"},{"k":1,"t":"A1"},{"k":2,"t":"A2"}],right=[{"k":2,"t":"B2a"},{"k":1,"t":"B1"},{"k":2,"t":"B2b"},{"k":4,"t":"B4"}];
+function compute(left,right){
+ const comparisons=left.flatMap((a,i)=>right.map((b,j)=>({i,j,a,b,match:a.k===b.k})));
+ const ml=left.slice().sort((a,b)=>a.k-b.k),mr=right.slice().sort((a,b)=>a.k-b.k);
+ let i=0,j=0,o=[],mergeSteps=[];
+ while(i<ml.length&&j<mr.length){let a=ml[i],b=mr[j];if(a.k<b.k){mergeSteps.push({li:[i],rj:[j],desc:`${a.k} < ${b.k}，左游标前进`,out:o.slice()});i++;}else if(b.k<a.k){mergeSteps.push({li:[i],rj:[j],desc:`${a.k} > ${b.k}，右游标前进`,out:o.slice()});j++;}else{let il=i,jr=j;while(i<ml.length&&ml[i].k===a.k)i++;while(j<mr.length&&mr[j].k===b.k)j++;let li=[],rj=[];for(let x=il;x<i;x++)li.push(x);for(let y=jr;y<j;y++)rj.push(y);for(let x of li)for(let y of rj)o.push(ml[x].t+" + "+mr[y].t);mergeSteps.push({li,rj,desc:`键 ${a.k} 相等，匹配组大小 ${li.length} × ${rj.length}，产生 ${li.length*rj.length} 条结果`,out:o.slice()});}}
+ let h={},hashFrames=[],out=[];
+ for(let b of right){(h[b.k]??=[]).push(b.t);hashFrames.push({stage:"Build · Init()",desc:`读取 ${b.t}，将其插入键 ${b.k} 的桶`,h:JSON.parse(JSON.stringify(h)),a:null,k:b.k,out:[]});}
+ for(let a of left){let matches=h[a.k]||[];if(!matches.length)hashFrames.push({stage:"Probe · Next()",desc:`读取 ${a.t}，键 ${a.k} 未命中，继续读取左输入`,h,a,k:a.k,out:out.slice()});for(let b of matches){out.push(a.t+" + "+b);hashFrames.push({stage:"Probe · Next()",desc:`${a.t} 命中键 ${a.k}，返回 ${a.t} + ${b}`,h,a,k:a.k,out:out.slice()});}}
+ return {comparisons,ml,mr,mergeSteps,hashFrames};
+}
+function choose(force,cond,type,inner){return force!=="none"&&inner==="outer"?"Exception":force==="none"||cond!=="equal"||type==="incompatible"?"NestedLoop":force==="merge"&&type!=="same"?"NestedLoop":force==="merge"?"MergeJoin":"HashJoin";}
+function greedy(rels){const ordered=rels.slice().sort((x,y)=>x.n-y.n||((y.t==="A"?2:1)-(x.t==="A"?2:1))),seed=ordered[0],cand=rels.filter(x=>x.t!==seed.t&&(seed.t==="A"||x.t==="A")).map(x=>({...x,cost:seed.n*x.n/Math.max(seed.v,x.v)})).sort((x,y)=>x.cost-y.cost),best=cand[0],last=rels.find(x=>x.t!==seed.t&&x.t!==best.t),finalEstimate=Math.max(1,best.cost)*last.n/Math.max(rels[0].v,last.v);return {seed,cand,best,last,finalEstimate};}
+
+const {comparisons,ml,mr,mergeSteps,hashFrames}=compute(left,right);
+const $=id=>document.getElementById(id);
+const e=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const b=(t,s="",c="")=>'<div class="node '+c+'"><strong>'+e(t)+'</strong>'+(s?'<small>'+e(s).replace(/\n/g,"<br>")+'</small>':'')+'</div>';
+const d=()=>'<div class="arrow">↓</div>';
+const cols=a=>'<div class="cols" style="--n:'+a.length+'">'+a.map(x=>'<div>'+x+'</div>').join("")+'</div>';
+const chips=a=>'<div class="chips">'+(a.length?a.map(t=>'<span>'+e(t)+'</span>').join(""):'<span class="muted">空</span>')+'</div>';
+const cap=s=>'<p class="caption">'+e(s)+'</p>';
+const plan=(name,sort)=>b(name+"Operator","",name==="MergeJoin"?"green":name==="HashJoin"?"purple":"blue")+d()+cols(["A","B"].map(t=>(sort?b("OrderBy","","gold")+d():"")+b("SeqScan("+t+")")));
+let force="none";
+function renderDecision(){let cond=$("cond").value,type=$("type").value,inner=document.querySelector('input[name=inner]:checked').value,s=choose(force,cond,type,inner);
+$("force").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===force));
+$("decision-view").innerHTML='<hr>'+cols([["NestedLoop","blue"],["MergeJoin","green"],["HashJoin","purple"]].map(([t,c])=>b(t,"",s===t?c+" chosen":"")))+d()+(s==="Exception"?b("throw DbException","Forced merge/hash join supports INNER JOIN only","red"):plan(s,s==="MergeJoin"))+'<p><strong>选择结果：'+e(s)+'</strong></p><p>'+e(s==="Exception"?"强制 Merge 或 Hash 时，非 INNER JOIN 直接触发异常。":s==="NestedLoop"?"使用默认实现，或者因为指定算法不满足适用条件而退回 Nested Loop。":s==="MergeJoin"?"满足强制 Merge 的条件，Planner 还会为两个输入添加 OrderByOperator。":"满足强制 Hash 的条件，Planner 直接创建 HashJoinOperator。")+'</p>';
+}
+$("force").querySelectorAll("button").forEach(x=>x.addEventListener("click",()=>{force=x.dataset.v;renderDecision()}));
+["cond","type"].forEach(x=>$(x).addEventListener("change",renderDecision));document.querySelectorAll("input[name=inner]").forEach(x=>x.addEventListener("change",renderDecision));renderDecision();
+function bind(id,count,render){let step=0;const el=s=>$(id+"-"+s);el("slider").max=count-1;function draw(){el("count").textContent=(id==="nlj"?"比较 ":"")+(step+1)+"/"+count;el("slider").value=step;el("prev").disabled=step===0;el("next").disabled=step===count-1;render(step,el)}el("slider").addEventListener("input",ev=>{step=Number(ev.target.value);draw()});el("prev").addEventListener("click",()=>{step=Math.max(0,step-1);draw()});el("next").addEventListener("click",()=>{step=Math.min(count-1,step+1);draw()});draw();}
+bind("nlj",comparisons.length,(n,el)=>{let x=comparisons[n];el("view").innerHTML=cols([cap("left_records")+left.map((a,i)=>b(a.t,"k="+a.k,i===x.i?"blue chosen":"")).join(""),cap("右侧扫描器")+right.map((a,j)=>b(a.t,"k="+a.k,j===x.j?"gold chosen":"")).join("")])+'<p>'+x.a.k+' = '+x.b.k+'　'+(x.match?'匹配，拼接记录':'不匹配，继续扫描')+'</p><hr>'+cap("results_：已物化的连接结果")+chips(comparisons.slice(0,n+1).filter(z=>z.match).map(z=>z.a.t+" + "+z.b.t));});
+bind("merge",mergeSteps.length,(n,el)=>{const x=mergeSteps[n];el("view").innerHTML=cap("排序后的左输入")+cols(ml.map((a,i)=>b(a.k,a.t,x.li.includes(i)?"blue chosen":"")))+cap("排序后的右输入")+cols(mr.map((a,i)=>b(a.k,a.t,x.rj.includes(i)?"green chosen":"")))+"<p>"+e(x.desc)+"</p><hr>"+cap("results_")+chips(x.out);});
+bind("hash",hashFrames.length,(n,el)=>{let x=hashFrames[n],build=x.stage.startsWith("Build");el("title").textContent=x.stage;el("view").innerHTML=b(build?"读取右输入":"读取左输入",(build?right[n].t:x.a.t)+" · k="+x.k,"blue")+d()+'<div class="frame"><strong>buckets_ · Hash Table</strong>'+[1,2,3,4].map(k=>'<div class="bucket">'+b("k="+k,"",x.k===k?"purple chosen":"")+ '<span>→</span><div class="chips">'+(x.h[k]?x.h[k].map(v=>'<span class="'+(x.k===k?'green':'')+'">'+e(v)+'</span>').join(""):'∅')+'</div></div>').join("")+'</div><p>'+e(x.desc)+'</p><hr>'+cap("已向父算子返回的元组（并非执行器内部的 results_）")+(x.out.length?chips(x.out):'<p class="muted">尚未返回</p>');});
+const fmt=x=>x.toLocaleString("en-US",{maximumFractionDigits:2});
+function renderGreedy(){let rels=["A","B","C"].map(t=>({t,n:Number($("g"+t+"n").value),v:Number($("g"+t+"v").value)}));if(!rels.every(x=>Number.isInteger(x.n)&&Number.isInteger(x.v)&&x.n>0&&x.v>0&&x.v<=x.n)){$("greedy-view").innerHTML='<p class="redText">请输入正整数，且不同值数量不能大于对应表的记录数量。</p>';return}const {seed,cand,best,last,finalEstimate}=greedy(rels);$("greedy-view").innerHTML='<hr><p><strong>第一步：选择最小的关系 '+seed.t+'</strong></p>'+cap("第二步：计算与当前关系存在连接边的候选关系")+cand.map(r=>'<div class="candidate"><div class="sim-head"><span>'+seed.t+' ⋈ '+r.t+'</span><strong>'+fmt(r.cost)+' 行</strong></div><div class="bar"><i style="width:'+(100*r.cost/Math.max(...cand.map(x=>x.cost)))+'%;background:'+(r.t===best.t?'#16848d':'#94a3b8')+'"></i></div>'+cap(fmt(seed.n)+" × "+fmt(r.n)+" / "+fmt(Math.max(seed.v,r.v))+(r.t===best.t?" · 被选中":""))+'</div>').join("")+'<hr><p><strong>第三步：生成左深连接树</strong></p>'+b("NestedLoopJoin","估计 "+fmt(finalEstimate)+" 行","blue")+d()+cols([b("NestedLoopJoin","估计 "+fmt(best.cost)+" 行","green")+d()+cols([b(seed.t,fmt(seed.n)+" 行"),b(best.t,fmt(best.n)+" 行")]),b(last.t,fmt(last.n)+" 行")])+'<p>连接顺序：<strong>('+seed.t+' ⋈ '+best.t+') ⋈ '+last.t+'</strong></p>';}
+["A","B","C"].forEach(t=>["n","v"].forEach(k=>$("g"+t+k).addEventListener("input",renderGreedy)));renderGreedy();
+</script></body></html>

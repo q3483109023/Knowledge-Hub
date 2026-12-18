@@ -1,0 +1,124 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 回滚与恢复中的加锁：Rollback、ARIES Undo 与 Latch</title><style>:root{color-scheme:light;--fg:#202b35;--line:#c9d2d9;--blue:#4387ce;--green:#16848d;--gold:#b67f27;--red:#b45353}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:24px 30px 65px;font:16px/1.8 system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:var(--fg);background:#fff}nav{border-bottom:1px solid var(--line);padding-bottom:14px;color:#64748b}a{color:#245f9a;overflow-wrap:anywhere}h1{font-size:25px;margin:42px 0 18px;line-height:1.45}h2{font-size:20px;margin:28px 0 12px}h3{font-size:18px}p{margin:12px 0}code{font-family:Consolas,monospace;font-size:.9em;background:#eff3f6;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}pre{background:#f4f6f8;border:1px solid #dce3e8;padding:17px;border-radius:8px;overflow:auto;font:14px/1.6 Consolas,monospace;white-space:pre;tab-size:4}pre code{background:none;padding:0;overflow-wrap:normal}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce3e8;padding:9px;text-align:left;vertical-align:top}th{background:#f1f5f7}.tablewrap{overflow-x:auto;margin:15px 0}figure{margin:20px auto;padding:16px;border:1px solid var(--line);border-radius:9px;max-width:650px;background:#fbfcfd}figure svg{display:block;width:100%;height:auto}.node{text-align:center;border:1px solid #9eacb7;background:#f2f5f7;border-radius:6px;padding:9px 6px;line-height:1.45;overflow-wrap:anywhere}.node strong{font-size:14px}.node small{display:block;font-size:12px;margin-top:4px}.blue{background:#edf4fc!important;border-color:var(--blue)!important}.green{background:#e7f4f0!important;border-color:var(--green)!important}.gold{background:#fcf3e4!important;border-color:var(--gold)!important}.red{background:#fcecea!important;border-color:var(--red)!important}.blueText{color:var(--blue)}.greenText{color:var(--green)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.pair>*{min-width:0}.pair pre{font-size:12px}.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.frame{border:1px solid #9eacb7;padding:10px;border-radius:7px;margin:5px 0}.frame>.node,.frame>.pair,.frame>.nodes{margin-top:8px}.arrow{text-align:center;color:#667b8d;font-size:15px;line-height:1.5;padding:5px}.convert{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;text-align:center}.bytes{display:flex;margin-top:8px}.bytes span{flex:1;border:1px solid #aab6bf;padding:10px 2px;text-align:center;font-size:12px}figcaption,.caption{color:#63717d;text-align:center;font-size:13px;margin-top:10px}button,select{font:inherit;border:1px solid #a8b5bf;background:#fff;color:inherit;border-radius:6px;padding:7px 10px;cursor:pointer}button[aria-pressed=true]{background:#e7f4f0;border-color:var(--green)}button:disabled{opacity:.4;cursor:default}select{display:block;width:100%}input[type=range]{width:100%;margin:15px 0;accent-color:#16848d}.mode{display:flex;gap:8px;flex-wrap:wrap}.matrix td,.matrix th{text-align:center;padding:9px 4px}.matrix .yes{color:var(--green);background:#e7f4f0}.matrix .no{color:var(--red);background:#fcecea}.matrix .picked{outline:3px solid var(--gold);outline-offset:-3px}.result{margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}aside{border-top:1px solid var(--line);font-size:13px;color:#63717d;margin-top:36px;padding-top:16px}@media(max-width:550px){body{padding:16px}figure{padding:10px}.node strong{font-size:12px}.node small{font-size:11px}.nodes{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{gap:6px}h1{font-size:22px}pre{font-size:12px}}@media print{nav,button,input,select{display:none}body{max-width:none;padding:0}figure,pre{break-inside:avoid}h1,h2{break-after:avoid}}.sim-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sim-head span{color:#64748b;font-size:13px}.interactive .pair button{width:100%}figure svg{max-width:580px;margin:auto;overflow:visible}figure svg text{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}button:focus-visible,input:focus-visible{outline:2px solid #4387ce;outline-offset:2px}.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:9px;align-items:start}.cols>*{min-width:0}.purple{background:#f1eafb!important;border-color:#9874cb!important}.chosen{border-width:2px!important}.node{margin:3px 0}.frame{height:100%}.redText{color:#b45353}.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chips span{background:#eef2f5;border:1px solid #c9d2d9;padding:5px 8px;border-radius:4px;font-size:13px}.muted{color:#64748b}.bucket{display:grid;grid-template-columns:62px 20px 1fr;align-items:center;gap:6px;margin:4px 0}.formula{text-align:center;margin:24px 0;font-family:Cambria Math,serif;font-size:21px;display:flex;justify-content:center;align-items:center;gap:8px}.frac{display:inline-flex;flex-direction:column;align-items:center}.frac span:first-child{border-bottom:1px solid;padding:0 8px}.hat{position:relative}.hat:before{content:'^';position:absolute;left:40%;top:-.7em;font-size:.75em}.math{font-family:Cambria Math,serif;font-style:italic}.bar{height:9px;background:#edf1f4;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px}input[type=number]{width:100%;min-width:0;border:1px solid #a8b5bf;padding:7px;border-radius:4px;font:inherit}#decision label{display:block;margin:8px 0}#decision .mode label{margin:0}#decision .pair{margin:12px 0}button[aria-pressed=true]{background:#e7f4f0;border-color:#16848d}figure hr{border:0;border-top:1px solid #dce3e8;margin:16px 0}.candidate{padding:6px 0} @media(max-width:550px){.cols{gap:3px}.cols .frame{padding:4px}.cols .node{padding:5px 2px}.cols .node strong{font-size:10px}.cols .node small{font-size:10px}.formula{font-size:16px}}.callrow{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);gap:5px;align-items:center;margin:9px 0}.callrow>*{min-width:0}.callrow .frame{height:auto}.dashed{border-style:dashed}.big{font-size:28px}.event{display:grid;grid-template-columns:24px 3px minmax(0,1fr) 64px;gap:8px;align-items:center;padding:7px 0;font-size:13px}.eventline{width:3px;height:42px;border-radius:3px}.event small{display:block;color:#64748b;font-size:12px}.eventtag{text-align:right;font-size:11px}.mode{margin:10px 0}#visibility-view,#wal-view,#index-view,#focus-view{margin-top:10px}figure .frame{height:auto}figure label{font-size:14px}figure h3{margin:5px 0 14px} @media(max-width:550px){.callrow{grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr)}.event{grid-template-columns:20px 3px minmax(0,1fr) 53px;gap:5px}.eventtag{font-size:10px}.event small{font-size:11px}.event>div{overflow-wrap:anywhere}}figure svg{display:block;width:100%;max-width:580px;margin:8px auto;overflow:visible}.formula{font-family:Cambria Math,serif;overflow-wrap:anywhere;justify-content:center;flex-wrap:wrap}blockquote{border-left:3px solid #94a3b8;margin:16px 0;padding:8px 16px;background:#f5f7f9}sup a{font-size:11px}aside li{overflow-wrap:anywhere}figure svg{max-width:580px;margin:8px auto;display:block;width:100%;overflow:visible}figure svg text{font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}.interactive input[type=range]{width:100%}.interactive .pair button{width:100%}main>h2{font-size:1.6rem;margin-top:2rem;border-bottom:1px solid #dce3e8;padding-bottom:.55rem}main>h3{font-size:1.2rem}figure svg{max-width:580px;display:block;width:100%;margin:8px auto}#rb-slider{width:100%}</style></head><body><nav><a href="../../../../index.html">返回知识库</a>　高级数据库 · 2026-12-16</nav><main><p><strong>不一定。正常事务的 Rollback 和 ARIES 崩溃恢复阶段的 Undo，虽然都需要修改数据，但它们所处的并发环境不同，因此对锁的需求也不同。</strong></p>
+<div class="tablewrap"><table><thead><tr><th>场景</th><th>是否需要重新申请事务锁</th><th>原因</th></tr></thead><tbody><tr><td>正常事务执行 UPDATE</td><td>需要获得相应的写权限</td><td>防止其他事务并发修改</td></tr><tr><td>正常事务执行 Rollback</td><td>通常不需要重新加锁</td><td>原事务仍然持有修改时获得的锁</td></tr><tr><td>ARIES 离线恢复阶段的 Undo</td><td>通常不需要事务级记录锁</td><td>恢复完成前不允许普通事务访问数据库</td></tr><tr><td>支持恢复期间并发访问的数据库</td><td>需要相应的并发保护</td><td>防止恢复操作与新事务发生冲突</td></tr></tbody></table></div>
+<p>这里还需要区分<strong>事务锁（Lock）</strong>与保护内存页面、共享数据结构的<strong>闩锁（Latch）</strong>。不需要事务锁，并不代表不需要任何并发保护。</p>
+<h2>一、正常事务 Rollback：利用原来持有的锁</h2>
+<p>假设 T1 执行 UPDATE 后，T2 也想修改同一条逻辑记录。</p>
+<figure><div class="sim-head"><strong id="rb-title">T1 释放锁</strong><span id="rb-count">5/5</span></div><div id="rb-view" aria-live="polite"><svg viewBox="0 0 340 260" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="160" height="53" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.08" stroke-width="1"/><text x="85" y="23" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">T1</text><text x="85" y="43" font-size="11" fill="#4387ce" text-anchor="middle">事务结束</text><rect x="175" y="5" width="160" height="53" rx="5" stroke="#64748b" fill="#64748b" fill-opacity="0.06" stroke-width="1"/><text x="255" y="23" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">T2</text><text x="255" y="43" font-size="11" fill="#16848d" text-anchor="middle">可以重新申请</text><path d="M85 58 V77 M255 58 V77" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="77" width="330" height="49" rx="5" stroke="#d97706" fill="#d97706" fill-opacity="0.08" stroke-width="1"/><text x="170" y="94" font-size="11" fill="currentColor" text-anchor="middle">LockManager · 锁表</text><text x="170" y="114" font-size="12" fill="#16848d" text-anchor="middle">T1 的锁已释放</text><rect x="5" y="150" width="160" height="86" rx="5" stroke="#16848d" fill="#16848d" fill-opacity="0.08" stroke-width="1"/><text x="85" y="168" font-size="11" fill="currentColor" text-anchor="middle">旧版本 A</text><text x="85" y="197" font-size="24" fill="#16848d" text-anchor="middle" font-weight="bold">500</text><text x="85" y="221" font-size="11" fill="currentColor" text-anchor="middle">xmax = NULL</text><rect x="175" y="150" width="160" height="86" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity="0.08" stroke-width="1" stroke-dasharray="4 3"/><text x="255" y="168" font-size="11" fill="currentColor" text-anchor="middle">新版本 B</text><text x="255" y="197" font-size="24" fill="#94a3b8" text-anchor="middle" font-weight="bold" text-decoration="line-through">400</text><text x="255" y="221" font-size="11" fill="currentColor" text-anchor="middle">deleted = true</text><text x="170" y="254" font-size="11" fill="#16848d" text-anchor="middle">回滚结束</text></svg><p>其他事务可以重新定位有效版本，并申请写权限。</p></div><label class="sr" for="rb-slider">步骤</label><input id="rb-slider" type="range" min="0" max="4" step="1" value="4"><div class="pair"><button id="rb-prev">上一步</button><button id="rb-next" disabled>下一步</button></div><figcaption>假设采用写锁持有至事务结束的协议。HuaDB 当前的锁冲突处理是立即返回失败，而非进入等待队列。</figcaption></figure>
+<h3>HuaDB 的实际代码</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/database/database_engine.cpp#L483-L492" target="_blank" rel="noopener">DatabaseEngine::Rollback()</a></p>
+<pre data-language="cpp"><code>log_manager_-&gt;Rollback(xids_[&amp;connection]);
+
+log_manager_-&gt;AppendRollbackLog(xids_[&amp;connection]);
+
+transaction_manager_-&gt;Rollback(xids_[&amp;connection]);
+
+xids_.erase(&amp;connection);</code></pre>
+<p>真正释放锁的位置是在第三步：</p>
+<pre data-language="cpp"><code>void TransactionManager::Rollback(xid_t xid) {
+    // 省略事务合法性检查
+
+    ReleaseLocks(xid);
+
+    xid2cid_.erase(xid);
+    xid2active_set_.erase(xid);
+}</code></pre>
+<p>因此，在前两步执行期间，T1 已经获得的事务锁仍然存在。</p>
+<p><strong>Rollback 没有重新申请锁，而是继承事务原有的锁保护，直到数据撤销完成后才释放。</strong></p>
+<h2>二、ARIES 崩溃恢复：为什么不需要重新加锁？</h2>
+<p>数据库崩溃时，内存中的锁表通常已经丢失。</p>
+<p>那么恢复算法怎样保证安全？</p>
+<p>对于采用启动时独占恢复的数据库，答案是：<strong>恢复期间不允许其他普通事务执行。</strong></p>
+<figure><svg viewBox="0 0 350 302" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="340" height="47" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.08" stroke-width="1"/><text x="175" y="23" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">崩溃前：数据库正常运行</text><text x="175" y="41" font-size="11" fill="currentColor" text-anchor="middle">T1、T2、T3 并发执行 · 锁表存在</text><path d="M175 52 V70" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="70" width="340" height="33" rx="5" stroke="#b45353" fill="#b45353" fill-opacity="0.09" stroke-width="1"/><text x="175" y="91" font-size="12" fill="#b45353" text-anchor="middle">CRASH · 内存锁表丢失</text><path d="M175 103 V119" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="119" width="340" height="124" rx="5" stroke="#9874cb" fill="#9874cb" fill-opacity="0.05" stroke-width="1"/><text x="175" y="138" font-size="12" fill="#9874cb" text-anchor="middle" font-weight="bold">数据库独占恢复阶段</text><rect x="13" y="153" width="100" height="37" rx="5" stroke="#9874cb" fill="#9874cb" fill-opacity="0.1" stroke-width="1"/><text x="63" y="176" font-size="12" fill="currentColor" text-anchor="middle">Analysis</text><rect x="125" y="153" width="100" height="37" rx="5" stroke="#9874cb" fill="#9874cb" fill-opacity="0.1" stroke-width="1"/><text x="175" y="176" font-size="12" fill="currentColor" text-anchor="middle">Redo</text><rect x="237" y="153" width="100" height="37" rx="5" stroke="#9874cb" fill="#9874cb" fill-opacity="0.1" stroke-width="1"/><text x="287" y="176" font-size="12" fill="currentColor" text-anchor="middle">Undo</text><rect x="13" y="204" width="324" height="29" rx="5" stroke="#b45353" fill="#b45353" fill-opacity="0.05" stroke-width="1" stroke-dasharray="4 3"/><text x="175" y="222" font-size="11" fill="#b45353" text-anchor="middle">普通 SQL 请求尚未进入执行阶段</text><path d="M175 243 V259" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="259" width="340" height="37" rx="5" stroke="#16848d" fill="#16848d" fill-opacity="0.09" stroke-width="1"/><text x="175" y="282" font-size="12" fill="#16848d" text-anchor="middle">恢复完成 · 开始接受客户端连接</text></svg></figure>
+<p>恢复线程在修改记录的时候，不存在其他普通事务与它竞争记录的修改权，因此没有必要逐条申请记录锁。</p>
+<h3>HuaDB 在哪里保证这一点？</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/bin/server.cpp#L59-L106" target="_blank" rel="noopener">server.cpp</a></p>
+<pre data-language="cpp"><code>int main() {
+    // 创建数据库实例
+    auto database =
+        std::make_unique&lt;huadb::DatabaseEngine&gt;();
+
+    // 后续才创建 Socket，监听客户端连接
+
+    // ...
+}</code></pre>
+<p>而在 DatabaseEngine 的构造函数中：</p>
+<pre data-language="cpp"><code>DatabaseEngine::DatabaseEngine() {
+
+    // 初始化各个内核管理模块
+
+    if (!normal_shutdown) {
+        Recover();
+    }
+}</code></pre>
+<p>实际调用顺序是：</p>
+<pre data-language="text"><code>main()
+  └── DatabaseEngine 构造函数
+        └── Recover()
+              ├── Analyze()
+              ├── Redo()
+              └── Undo()
+
+数据库构造完成
+  └── 创建 Socket
+        └── accept()
+              └── 创建客户端处理线程</code></pre>
+<p>也就是说，<strong>在执行 ARIES 恢复的时候，连用于执行客户端 SQL 的线程都还没有创建。</strong></p>
+<h2>三、两种场景调用的是同一个 Undo 函数吗？</h2>
+<p>是的。在 HuaDB 中，两种场景最终都调用 <code>LogManager::Rollback(xid)</code>，再调用具体日志记录的 <code>Undo()</code>。</p>
+<figure><svg viewBox="0 0 350 295" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="160" height="56" rx="5" stroke="#d97706" fill="#d97706" fill-opacity="0.09" stroke-width="1"/><text x="85" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">正常 Rollback</text><text x="85" y="45" font-size="11" fill="#d97706" text-anchor="middle">原事务仍持有锁</text><rect x="185" y="5" width="160" height="56" rx="5" stroke="#9874cb" fill="#9874cb" fill-opacity="0.09" stroke-width="1"/><text x="265" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">ARIES Undo</text><text x="265" y="45" font-size="11" fill="#9874cb" text-anchor="middle">独占恢复环境</text><path d="M85 61 V78 H175 M265 61 V78 H175 V95" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="50" y="95" width="250" height="36" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.07" stroke-width="1"/><text x="175" y="117" font-size="12" fill="currentColor" text-anchor="middle">LogManager::Rollback(xid)</text><path d="M175 131 v20" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="50" y="151" width="250" height="36" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.07" stroke-width="1"/><text x="175" y="173" font-size="12" fill="currentColor" text-anchor="middle">LogRecord::Undo()</text><path d="M175 187 v20" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="50" y="207" width="250" height="36" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.07" stroke-width="1"/><text x="175" y="229" font-size="12" fill="currentColor" text-anchor="middle">BufferPool::GetPage()</text><path d="M175 243 v20" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="50" y="263" width="250" height="28" rx="5" stroke="#16848d" fill="#16848d" fill-opacity="0.1" stroke-width="1"/><text x="175" y="281" font-size="11" fill="#16848d" text-anchor="middle">TablePage：直接修改版本信息</text></svg></figure>
+<p>例如 <a href="https://github.com/q3483109023/huadb/blob/c42502e45849d299d912f8309fa508c507aa5641/src/log/log_records/delete_log.cpp#L50-L59" target="_blank" rel="noopener">DeleteLog::Undo()</a>：</p>
+<pre data-language="cpp"><code>void DeleteLog::Undo(
+    BufferPool &amp;buffer_pool,
+    Catalog &amp;catalog,
+    LogManager &amp;log_manager,
+    lsn_t undo_next_lsn
+) {
+    (void)log_manager;
+    (void)undo_next_lsn;
+
+    if (!catalog.TableExists(oid_)) {
+        return;
+    }
+
+    auto table = catalog.GetTable(oid_);
+
+    auto page = buffer_pool.GetPage(
+        table-&gt;GetDbOid(), oid_, page_id_
+    );
+
+    TablePage(page).UndoDeleteRecord(slot_id_);
+}</code></pre>
+<p>注意函数中没有：</p>
+<ul><li>LockManager 的调用。</li><li>MVCC 快照可见性判断。</li><li>SQL 的谓词过滤与物理执行器调用。</li></ul>
+<p>因为日志已经记录了需要撤销的具体物理位置，不需要再次查询目标记录。</p>
+<p>Undo 直接访问页面和槽位，实施逆操作。</p>
+<h2>四、事务锁和闩锁的区别</h2>
+<p>还有一个容易忽略的问题：即使 T1 持有记录 A 的 X 锁，其他事务仍然可能修改同一个页面中的记录 B。</p>
+<figure><svg viewBox="0 0 340 186" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="5" width="160" height="35" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.09" stroke-width="1"/><text x="85" y="27" font-size="11" fill="currentColor" text-anchor="middle">T1 · Undo A</text><rect x="175" y="5" width="160" height="35" rx="5" stroke="#16848d" fill="#16848d" fill-opacity="0.09" stroke-width="1"/><text x="255" y="27" font-size="11" fill="currentColor" text-anchor="middle">T2 · UPDATE B</text><path d="M85 40 V68 M255 40 V68" stroke="#94a3b8" stroke-width="1" fill="none"/><rect x="5" y="68" width="330" height="111" rx="5" stroke="#9874cb" fill="#9874cb" fill-opacity="0.045" stroke-width="2"/><text x="170" y="87" font-size="12" fill="#9874cb" text-anchor="middle" font-weight="bold">Page 0 · Page Latch</text><rect x="15" y="100" width="150" height="66" rx="5" stroke="#4387ce" fill="#4387ce" fill-opacity="0.09" stroke-width="1"/><text x="90" y="122" font-size="12" fill="currentColor" text-anchor="middle">Record A</text><text x="90" y="149" font-size="11" fill="#4387ce" text-anchor="middle">X Lock → T1</text><rect x="175" y="100" width="150" height="66" rx="5" stroke="#16848d" fill="#16848d" fill-opacity="0.09" stroke-width="1"/><text x="250" y="122" font-size="12" fill="currentColor" text-anchor="middle">Record B</text><text x="250" y="149" font-size="11" fill="#16848d" text-anchor="middle">X Lock → T2</text></svg></figure>
+<p>两个事务的记录锁不冲突，但是它们可能同时修改页面中的共享数据结构。</p>
+<p>因此，完整数据库还需要通过页面闩锁等机制保证物理操作安全。</p>
+<div class="tablewrap"><table><thead><tr><th>比较维度</th><th>Lock</th><th>Latch</th></tr></thead><tbody><tr><td>保护对象</td><td>逻辑数据访问权限</td><td>内存数据结构</td></tr><tr><td>主要目的</td><td>事务隔离性</td><td>线程安全</td></tr><tr><td>持有时间</td><td>可以持续整个事务</td><td>通常只持续一次短暂操作</td></tr><tr><td>Rollback</td><td>利用原有事务锁</td><td>修改页面时可能需要获取</td></tr><tr><td>独占崩溃恢复</td><td>通常不需要</td><td>取决于恢复线程的并发方式</td></tr></tbody></table></div>
+<p>当前 HuaDB 的 <code>LogManager::Rollback()</code> 在访问内存日志缓冲区时，确实使用了：</p>
+<pre data-language="cpp"><code>std::shared_lock lock(log_buffer_mutex_);</code></pre>
+<p>这属于内部线程同步机制，不是事务级 S 锁。</p>
+<p>本次重新核查的源码没有证明 HuaDB 具备完整的页面闩锁保护，因此上述页面闩锁属于完整数据库的一般设计。</p>
+<h2>五、总结</h2>
+<div class="tablewrap"><table><thead><tr><th>阶段</th><th>安全性由什么保证</th></tr></thead><tbody><tr><td>正常 UPDATE</td><td>申请事务锁、版本冲突检查</td></tr><tr><td>正常 Rollback</td><td>保留原有事务锁直至撤销结束</td></tr><tr><td>ARIES 离线 Redo</td><td>独占恢复环境</td></tr><tr><td>ARIES 离线 Undo</td><td>独占恢复环境</td></tr><tr><td>并行恢复或在线恢复</td><td>恢复调度、必要的锁与闩锁保护</td></tr></tbody></table></div>
+<p><strong>正常回滚依靠事务原有的锁保护；启动时的独占故障恢复依靠执行环境的隔离保护。两者可以共享相同的底层 Undo 实现，而不需要在 Undo 函数内部重新实现一套封锁协议。</strong></p></main><aside>归档说明（非原回复正文）：正文、标题、表格、代码与源码链接按会话原文手工迁移，四处图解采用内联 SVG 重建；步进交互保留滑块、前后按钮及当前观看状态（5/5）。已检查五种状态的输出逻辑，未进行独立逐字自动比对、浏览器实测或像素级比对。</aside><script>const stages=[["T1 执行 UPDATE","T1 获得 X 锁，创建新版本 B。"],["T2 请求修改","T2 遇到写写冲突，等待或申请失败。"],["T1 开始 Rollback","T1 不释放原有锁，直接执行 Undo。"],["T1 完成 Undo","废弃 B，恢复 A 的 xmax。"],["T1 释放锁","其他事务可以重新定位有效版本，并申请写权限。"]];
+const gray="#94a3b8",blue="#4387ce",green="#16848d",amber="#d97706",purple="#9874cb",red="#b45353",slate="#64748b";
+const e=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const rect=(x,y,w,h,c=gray,op=.08,sw=1,dash="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" stroke="${c}" fill="${c}" fill-opacity="${op}" stroke-width="${sw}"${dash?` stroke-dasharray="${dash}"`:""}/>`;
+const tx=(x,y,s,size=11,c="currentColor",bold=false,strike=false)=>`<text x="${x}" y="${y}" font-size="${size}" fill="${c}" text-anchor="middle"${bold?' font-weight="bold"':""}${strike?' text-decoration="line-through"':""}>${e(s)}</text>`;
+const path=(v,c=gray,w=1)=>`<path d="${v}" stroke="${c}" stroke-width="${w}" fill="none"/>`;
+const svg=(h,s,w=340)=>`<svg viewBox="0 0 ${w} ${h}" role="img" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+function draw(s){
+let v=rect(5,5,160,53,blue)+tx(85,23,"T1",12,"currentColor",true)+tx(85,43,["UPDATE","未提交","ROLLBACK","Undo 完成","事务结束"][s],11,blue)+rect(175,5,160,53,slate,.06)+tx(255,23,"T2",12,"currentColor",true)+tx(255,43,s===0?"尚未申请锁":s<4?"写锁冲突":"可以重新申请",11,s>=1&&s<4?red:green)+path("M85 58 V77 M255 58 V77")+rect(5,77,330,49,amber)+tx(170,94,"LockManager · 锁表")+tx(170,114,s===4?"T1 的锁已释放":"RID(A) → T1 持有 X 锁",12,s===4?green:amber);
+for(const [i,n] of [{x:5,t:"旧版本 A",v:500,sub:s>=3?"xmax = NULL":"xmax = T1",c:s>=3?green:amber},{x:175,t:"新版本 B",v:400,sub:s>=3?"deleted = true":"xmin = T1",c:s>=3?gray:blue}].entries())v+=rect(n.x,150,160,86,n.c,.08,1,i===1&&s>=3?"4 3":"")+tx(n.x+80,168,n.t)+tx(n.x+80,197,n.v,24,n.c,true,i===1&&s>=3)+tx(n.x+80,221,n.sub);
+v+=tx(170,254,s===4?"回滚结束":"整个撤销过程仍受原有锁保护",11,s===4?green:amber);
+return svg(260,v)+"<p>"+e(stages[s][1])+"</p>";
+}
+
+const $=id=>document.getElementById(id);let s=4;
+function render(){ $("rb-title").textContent=stages[s][0];$("rb-count").textContent=(s+1)+"/5";$("rb-view").innerHTML=draw(s);$("rb-slider").value=s;$("rb-prev").disabled=s===0;$("rb-next").disabled=s===4; }
+$("rb-slider").addEventListener("input",ev=>{s=Number(ev.target.value);render()});$("rb-prev").addEventListener("click",()=>{s=Math.max(0,s-1);render()});$("rb-next").addEventListener("click",()=>{s=Math.min(4,s+1);render()});render();
+</script></body></html>

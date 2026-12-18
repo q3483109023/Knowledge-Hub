@@ -27,7 +27,7 @@
     ],
     "summary": "通过关系目录表、属性目录表、索引目录表等实例理解元数据的存储、使用与自举机制。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-metadata-system-catalog.html"
+    "path": "pages/computer-science/advanced-database/storage-buffer/2026-12-12-metadata-system-catalog.html"
   },
   {
     "id": "2026-12-12-buffer-pool-architecture",
@@ -43,7 +43,7 @@
     ],
     "summary": "缓冲区数据管理与管理器的职责、磁盘对应关系及 Page 与 Frame 的交互式页面调入过程。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-buffer-pool-architecture.html"
+    "path": "pages/computer-science/advanced-database/storage-buffer/2026-12-12-buffer-pool-architecture.html"
   },
   {
     "id": "2026-12-12-heap-free-space-map",
@@ -58,7 +58,7 @@
     ],
     "summary": "回复 01–04：空闲空间编码、一级与二级数组、搜索剪枝及交互查找。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-heap-free-space-map.html"
+    "path": "pages/computer-science/advanced-database/storage-buffer/2026-12-12-heap-free-space-map.html"
   },
   {
     "id": "2026-12-12-ordered-file-bplus-tree",
@@ -74,7 +74,7 @@
     ],
     "summary": "回复 05–08：记录物理与逻辑顺序、B+ 树页面组织、分隔键和非叶节点。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-ordered-file-bplus-tree.html"
+    "path": "pages/computer-science/advanced-database/storage-buffer/2026-12-12-ordered-file-bplus-tree.html"
   },
   {
     "id": "2026-12-12-bplus-tree-index-taxonomy",
@@ -92,7 +92,7 @@
     ],
     "summary": "回复 09–12：五种索引和文件组织结构、页面访问路径、范围查询及复杂度对比。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-bplus-tree-index-taxonomy.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-12-bplus-tree-index-taxonomy.html"
   },
   {
     "id": "2026-12-12-hash-file-and-index",
@@ -110,7 +110,7 @@
     ],
     "summary": "回复 13–14：哈希组织表、独立哈希索引、溢出链和两种动态扩容方法。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-hash-file-and-index.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-12-hash-file-and-index.html"
   },
   {
     "id": "2026-12-12-multi-table-clustering",
@@ -125,7 +125,7 @@
     ],
     "summary": "回复 15：单表与多表聚簇、连接查询 I/O、B+ 树和哈希定位。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-multi-table-clustering.html"
+    "path": "pages/computer-science/advanced-database/storage-buffer/2026-12-12-multi-table-clustering.html"
   },
   {
     "id": "2026-12-12-pin-latch-lock",
@@ -141,7 +141,7 @@
     ],
     "summary": "区分页面驻留、物理结构与事务逻辑三层保护机制，含交互式 Pin Count 演示、丢失更新案例及考试答案。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-pin-latch-lock.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-12-pin-latch-lock.html"
   },
   {
     "id": "2026-12-12-precedence-graph",
@@ -157,7 +157,7 @@
     ],
     "summary": "逐数据项分析冲突并构建优先图，通过交互切换调度观察环的产生，解释无环判定、盲写反例与考试解题模板。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-precedence-graph.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-12-precedence-graph.html"
   },
   {
     "id": "2026-12-12-view-serializability",
@@ -174,7 +174,7 @@
     ],
     "summary": "从读取来源与假想事务出发，解释视图等价、多重图及弧对约束，完整分析三个与四个事务的例题，保留五处交互演示。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-view-serializability.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-12-view-serializability.html"
   },
   {
     "id": "2026-12-12-mvcc-lock-serializability-recovery",
@@ -193,7 +193,7 @@
     ],
     "summary": "厘清事务调度理论、并发控制与故障恢复的关系，比较普通及严格两阶段锁、多版本可见性与写偏斜，保留三个交互实验。",
     "date": "2026-12-12",
-    "path": "pages/computer-science/advanced-database/2026-12-12-mvcc-lock-serializability-recovery.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-12-mvcc-lock-serializability-recovery.html"
   },
   {
     "id": "2026-12-13-checkpoint-mechanisms",
@@ -212,7 +212,7 @@
     ],
     "summary": "比较三类检查点的刷盘方式、恢复边界与并发影响，包含增量刷脏交互演示及 LSN 概念关系。",
     "date": "2026-12-13",
-    "path": "pages/computer-science/advanced-database/2026-12-13-checkpoint-mechanisms.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-13-checkpoint-mechanisms.html"
   },
   {
     "id": "2026-12-13-fuzzy-checkpoint-background-flushing",
@@ -231,7 +231,7 @@
     ],
     "summary": "解释检查点线程、刷脏线程与日志线程的分工，区分 DPT 实时状态与持久化快照，保留五阶段交互及三阶段恢复起点示意。",
     "date": "2026-12-13",
-    "path": "pages/computer-science/advanced-database/2026-12-13-fuzzy-checkpoint-background-flushing.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-13-fuzzy-checkpoint-background-flushing.html"
   },
   {
     "id": "2026-12-13-incremental-differential-backup",
@@ -247,7 +247,7 @@
     ],
     "summary": "比较备份基准、文件大小、备份链和恢复成本，包含数据库备份恢复交互演示。",
     "date": "2026-12-13",
-    "path": "pages/computer-science/advanced-database/2026-12-13-incremental-differential-backup.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-13-incremental-differential-backup.html"
   },
   {
     "id": "2026-12-13-database-flashback",
@@ -265,7 +265,7 @@
     ],
     "summary": "通过账户案例解释七种闪回功能、历史版本与恢复机制，保留闪回查询、闪回表和回收站三个交互演示。",
     "date": "2026-12-13",
-    "path": "pages/computer-science/advanced-database/2026-12-13-database-flashback.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-13-database-flashback.html"
   },
   {
     "id": "2026-12-13-lock-based-scheduler",
@@ -283,7 +283,7 @@
     ],
     "summary": "解释封锁调度器两部分的分工、锁表与相容矩阵、事务释放锁后的重新调度，保留七阶段交互演示。",
     "date": "2026-12-13",
-    "path": "pages/computer-science/advanced-database/2026-12-13-lock-based-scheduler.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-13-lock-based-scheduler.html"
   },
   {
     "id": "2026-12-14-concurrency-control-theory-implementation",
@@ -303,7 +303,7 @@
     ],
     "summary": "系统讲解并发控制的理论、协议、调度器、锁管理、多版本机制与存储恢复实现之间的对应关系，包含五处交互演示。",
     "date": "2026-12-14",
-    "path": "pages/computer-science/advanced-database/2026-12-14-concurrency-control-theory-implementation.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-14-concurrency-control-theory-implementation.html"
   },
   {
     "id": "2026-12-14-index-organized-table-and-lookup",
@@ -320,7 +320,7 @@
     ],
     "summary": "解释堆组织表与索引组织表的物理结构、回表与覆盖索引，以及辅助索引逻辑指针的维护，保留查询路径交互演示。",
     "date": "2026-12-14",
-    "path": "pages/computer-science/advanced-database/2026-12-14-index-organized-table-and-lookup.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-14-index-organized-table-and-lookup.html"
   },
   {
     "id": "2026-12-14-bplus-tree-node-page-entry",
@@ -336,7 +336,7 @@
     ],
     "summary": "区分 B+ 树节点、页面与索引项，解释普通索引与聚集索引的页面容量、分裂和空间利用率，保留容量计算交互。",
     "date": "2026-12-14",
-    "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-node-page-entry.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-14-bplus-tree-node-page-entry.html"
   },
   {
     "id": "2026-12-14-bplus-tree-insertion-split",
@@ -352,7 +352,7 @@
     ],
     "summary": "解释中间键选择、叶子节点复制与内部节点提升的区别、分裂向上传播，保留两类节点分裂的分步交互演示。",
     "date": "2026-12-14",
-    "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-insertion-split.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-14-bplus-tree-insertion-split.html"
   },
   {
     "id": "2026-12-14-bplus-tree-delete-61-rotation",
@@ -368,7 +368,7 @@
     ],
     "summary": "以删除 61 为例，展示叶子节点合并、父节点下溢、内部节点借用及 35 上移和 61 下移的过程，保留分步轮转与点查询演示。",
     "date": "2026-12-14",
-    "path": "pages/computer-science/advanced-database/2026-12-14-bplus-tree-delete-61-rotation.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-14-bplus-tree-delete-61-rotation.html"
   },
   {
     "id": "2026-12-15-dynamic-hashing",
@@ -384,7 +384,7 @@
     ],
     "summary": "说明动态哈希的局部扩容原理，比较可扩展哈希目录与线性哈希顺序分裂，保留四个交互演示。",
     "date": "2026-12-15",
-    "path": "pages/computer-science/advanced-database/2026-12-15-dynamic-hashing.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-15-dynamic-hashing.html"
   },
   {
     "id": "2026-12-15-consistent-hashing",
@@ -400,7 +400,7 @@
     ],
     "summary": "解释传统取模扩容的数据迁移问题、一致性哈希环、增删分片及虚拟节点，保留四个交互演示。",
     "date": "2026-12-15",
-    "path": "pages/computer-science/advanced-database/2026-12-15-consistent-hashing.html"
+    "path": "pages/computer-science/advanced-database/indexing-hashing/2026-12-15-consistent-hashing.html"
   },
   {
     "id": "2026-12-16-huadb-runtime-source-code",
@@ -417,7 +417,7 @@
     ],
     "summary": "基于 course-final 固定提交追踪客户端、SQL 处理、执行器上下文、锁管理、MVCC、页面访问与事务提交，保留源码及交互对照。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-runtime-source-code.html"
+    "path": "pages/computer-science/advanced-database/architecture-runtime/2026-12-16-huadb-runtime-source-code.html"
   },
   {
     "id": "2026-12-16-huadb-socket-thread-execution",
@@ -434,7 +434,7 @@
     ],
     "summary": "追踪 accept、recv、SendQuery 与 ExecuteSql 的调用关系，解释连接线程如何被 SQL 请求驱动、事务与执行器生命周期及共享内核，保留两处逐步演示。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-socket-thread-execution.html"
+    "path": "pages/computer-science/advanced-database/architecture-runtime/2026-12-16-huadb-socket-thread-execution.html"
   },
   {
     "id": "2026-12-16-huadb-join-algorithms-cost-optimizer",
@@ -451,7 +451,7 @@
     ],
     "summary": "基于 course-final 源码说明三种物理连接算法、Planner 人工配置、Greedy 基数估计及对照实验，含五处交互演示。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-join-algorithms-cost-optimizer.html"
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-16-huadb-join-algorithms-cost-optimizer.html"
   },
   {
     "id": "2026-12-16-huadb-kernel-mechanisms-call-sites",
@@ -469,7 +469,7 @@
     ],
     "summary": "对应 HuaDB course-final 的内核机制实现位置、调用位置和负责模块，区分实际索引缺口与通用索引架构，保留四处交互演示。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-kernel-mechanisms-call-sites.html"
+    "path": "pages/computer-science/advanced-database/architecture-runtime/2026-12-16-huadb-kernel-mechanisms-call-sites.html"
   },
   {
     "id": "2026-12-16-aries-mvcc-version-undo",
@@ -486,7 +486,7 @@
     ],
     "summary": "区分版本链与事务日志链，覆盖多版本撤销、不可恢复依赖、重复崩溃与 HuaDB 实现及潜在漏洞，含五处交互演示。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-aries-mvcc-version-undo.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-16-aries-mvcc-version-undo.html"
   },
   {
     "id": "2026-12-16-huadb-rollback-undo",
@@ -503,7 +503,7 @@
     ],
     "summary": "区分事务回滚、日志逆操作和恢复阶段的撤销调度，追踪 HuaDB 的实际调用路径，包含两个交互演示。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-rollback-undo.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-16-huadb-rollback-undo.html"
   },
   {
     "id": "2026-12-16-huadb-rollback-aries-locks",
@@ -520,7 +520,7 @@
     ],
     "summary": "区分正常事务回滚保留原有锁与启动时独占恢复，并追踪共享 Undo 实现和内部闩锁，保留五步交互。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-rollback-aries-locks.html"
+    "path": "pages/computer-science/advanced-database/recovery-backup/2026-12-16-huadb-rollback-aries-locks.html"
   },
   {
     "id": "2026-12-16-huadb-lock-latch-pin",
@@ -538,7 +538,7 @@
     ],
     "summary": "从同页并发插入解释事务锁与闩锁不可互替，核查 HuaDB 页面与锁表的同步缺口及日志缓冲区读写闩锁，并比较 Pin 的职责。",
     "date": "2026-12-16",
-    "path": "pages/computer-science/advanced-database/2026-12-16-huadb-lock-latch-pin.html"
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-16-huadb-lock-latch-pin.html"
   },
   {
     "id": "2026-12-16-thinking-argumentation-expression",
@@ -618,7 +618,7 @@
     ],
     "summary": "对比逻辑优化与物理优化的操作、理论依据及 HuaDB 实现，保留谓词下推与连接算法替换图解。",
     "date": "2026-12-17",
-    "path": "pages/computer-science/advanced-database/2026-12-17-logical-vs-physical-query-optimization.html"
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-17-logical-vs-physical-query-optimization.html"
   },
   {
     "id": "2026-12-18-sql-ast-plan-root-order",
@@ -637,6 +637,6 @@
     ],
     "summary": "区分 SQL 解析、逻辑处理与 HuaDB 物理计划构造顺序，保留六步计划树根节点构造演示及 Next 调用、Record 返回图示。",
     "date": "2026-12-18",
-    "path": "pages/computer-science/advanced-database/2026-12-18-sql-ast-plan-root-order.html"
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-18-sql-ast-plan-root-order.html"
   }
 ]

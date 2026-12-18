@@ -8,6 +8,30 @@
     "name": "高级数据库"
   },
   {
+    "path": "pages/computer-science/advanced-database/architecture-runtime",
+    "name": "系统架构与运行时"
+  },
+  {
+    "path": "pages/computer-science/advanced-database/storage-buffer",
+    "name": "存储与缓冲管理"
+  },
+  {
+    "path": "pages/computer-science/advanced-database/indexing-hashing",
+    "name": "索引与哈希"
+  },
+  {
+    "path": "pages/computer-science/advanced-database/transaction-concurrency",
+    "name": "事务与并发控制"
+  },
+  {
+    "path": "pages/computer-science/advanced-database/recovery-backup",
+    "name": "日志、恢复与备份"
+  },
+  {
+    "path": "pages/computer-science/advanced-database/query-processing",
+    "name": "查询处理与优化"
+  },
+  {
     "path": "pages/thinking-and-argumentation",
     "name": "思维与论证"
   }
