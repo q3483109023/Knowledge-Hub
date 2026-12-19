@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HuaDB 五种连接算法：从 SQL 到执行器内部</title>
+<style>
+:root{color-scheme:light;--ink:#24313d;--line:#d4dce3;--muted:#64748b;--blue:#245e9c}*{box-sizing:border-box}body{max-width:950px;margin:0 auto;padding:28px 30px 60px;font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif;background:#fff;color:var(--ink)}nav{font-size:13px;color:var(--muted);padding-bottom:14px;border-bottom:1px solid var(--line)}a{color:var(--blue);overflow-wrap:anywhere}h1{font-size:29px;line-height:1.35;margin:30px 0 18px}h2{font-size:23px;margin:34px 0 12px}h3{font-size:19px;margin:25px 0 12px}p{margin:13px 0}hr{border:0;border-top:1px solid var(--line);margin:30px 0}ul,ol{padding-left:1.7em}li{margin:4px 0}code{font:0.92em/1.5 Consolas,"Courier New",monospace;background:#f1f4f7;padding:.09em .23em;border-radius:3px;overflow-wrap:anywhere}pre{background:#f5f7f9;border:1px solid #dce3ea;border-radius:7px;padding:15px;overflow:auto;font:14px/1.65 Consolas,"Courier New",monospace;margin:12px 0 20px}pre code{padding:0;background:transparent;white-space:pre;font:inherit;overflow-wrap:normal}.tablewrap{overflow:auto;margin:7px 0 15px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid #dce3e8}th{background:#eff4f8;font-weight:600}figure{margin:18px 0 22px;padding:16px;border:1px solid var(--line);border-radius:10px;background:#fbfcfd;overflow:hidden}.caption{font-size:13px;line-height:1.5;color:var(--muted);margin:6px 0}.node{background:#f1f4f7;border:1px solid #d5dde5;border-radius:6px;padding:9px;text-align:center;font-size:15px}.phase{padding:13px;background:#E8F2FF;border-radius:9px;text-align:center}.phase .choice{background:#fff;color:#174EA6;border-color:#B6D4FE;margin:6px 0}.arrow{text-align:center;color:var(--muted);font-size:22px;line-height:1.2;margin:5px}.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.subcard{background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px;min-width:0}.diagram{display:block;width:100%;max-width:650px;max-height:470px;margin:0 auto}.badge{display:inline-block;padding:3px 9px;border-radius:6px;font-size:13px;line-height:1.5;background:#DDF3E5;color:#286637}.badge.info{background:#E8F0FE;color:#174EA6}.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:20px;margin:7px 0}.simhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.recrow{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:8px 10px;margin:4px 0;border-radius:5px;background:#eef2f6;font-size:14px;min-width:0}.recrow span{overflow-wrap:anywhere}.recrow.names{background:transparent;color:var(--muted);padding:1px 8px;margin:0;font-size:12px}.match{background:#DDF3E5!important;color:#286637}.active{background:#FFF0D5!important;color:#875100}.out{border:1px solid var(--line);background:white;border-radius:7px;padding:10px;margin:12px 0}.center{text-align:center}.formula{font-size:22px;font-family:Georgia,serif}.controls,.tabs{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.controls{margin-top:12px}.spacer{flex:1}button{font:inherit;font-size:14px;color:var(--ink);background:#fff;border:1px solid #aab6c2;padding:7px 12px;border-radius:6px;cursor:pointer}button.primary,button[aria-pressed=true]{background:#2464a3;border-color:#2464a3;color:#fff}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible{outline:2px solid #245e9c;outline-offset:3px}input[type=range]{width:100%;accent-color:#2464a3;margin:12px 0 0;cursor:pointer}.hflow{display:flex;align-items:center;gap:10px;margin:6px 0}.hflow.centered{justify-content:center}.hpart{flex:1;background:#f1f4f7;border-radius:7px;padding:11px;text-align:center}.bluetag,.bluebox,.orangebox,.greenbox{background:#DCEAFE;color:#174EA6;border-radius:7px;padding:10px}.orangebox{background:#FFF0D5;color:#875100}.greenbox{background:#E7F4E8;color:#286637}.whitebox{background:#fff;border-radius:4px;margin:4px 0;padding:3px 9px;text-align:center}.interpair{display:grid;grid-template-columns:1fr auto 1fr;gap:7px;align-items:center}.quad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.quad .subcard{padding:7px 2px}.hashrow{display:flex;align-items:center;gap:9px;padding:6px;border:1px solid var(--line);border-radius:6px;margin:5px 0}.hashrow strong{width:28px;text-align:center}.hashitem{padding:2px 8px;background:#fff;border:1px solid var(--line);border-radius:4px}.big{font-size:20px;font-weight:600}.barrow{display:grid;grid-template-columns:125px 1fr 20px;align-items:center;gap:8px;margin:8px 0;font-size:14px}.bar{height:20px;background:#eef2f6;border-radius:4px;overflow:hidden}.bar>div{height:100%;background:#478BD1;border-radius:4px}aside{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin-top:36px;padding-top:14px}figure hr{margin:14px 0}@media(max-width:600px){body{padding:16px 12px 35px;font-size:15px}h1{font-size:25px}h2{font-size:21px}figure{padding:10px}.pair{gap:7px}.subcard{padding:7px}.recrow{padding:6px}.barrow{grid-template-columns:98px 1fr 16px;gap:4px}.tablewrap{margin-bottom:9px}th,td{padding:5px}.interpair{gap:4px}button{padding:6px 8px}.quad .subcard{font-size:12px}}@media print{nav,button,input[type=range]{display:none}figure,pre{break-inside:avoid}body{max-width:none;padding:0}a{color:inherit}}
+</style></head><body><nav><a href="../../../../index.html">返回知识库</a>　高级数据库 · 查询处理与优化 · 2026-12-19</nav><main>
+<h1>HuaDB 五种连接算法：从 SQL 到执行器内部</h1>
+<p>本次依据 HuaDB 的 <code>course-final</code> 分支真实源码讲解，固定提交为 <a href="https://github.com/q3483109023/huadb/tree/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da"><code>7825144</code></a>。</p>
+<p><strong>五种连接算法都在查询的物理执行阶段运行。</strong> 它们解决的是同一个问题：如何从左右两个子执行器取得记录，找到满足连接条件的记录对，并返回连接结果。</p>
+<h2>一、五种算法在数据库中的位置</h2>
+<figure ><div class="node ">SQL 语句</div><div class="arrow" aria-hidden="true">↓</div><div class="node ">Parser → Binder → Planner<div class="caption">解析、语义绑定、物理计划生成</div></div><div class="arrow" aria-hidden="true">↓</div><div class="node ">Optimizer<div class="caption">可选的计划优化</div></div><div class="arrow" aria-hidden="true">↓</div><div class="node "><strong>ExecutorFactory</strong><div class="caption">将计划树递归转换成执行器树</div></div><div class="arrow" aria-hidden="true">↓</div><div class="phase"><strong>物理执行阶段</strong><div class="node choice">Basic Nested Loop Join</div><div class="node choice">Block Nested Loop Join</div><div class="node choice">Indexed Nested Loop Join</div><div class="node choice">Sort-Merge Join</div><div class="node choice">Hash Join</div><div class="caption">每个连接计划节点选择对应的一种执行器</div></div><div class="arrow" aria-hidden="true">↓</div><div class="node ">返回查询结果</div></figure>
+<p>HuaDB 当前并不是根据五种算法的预计代价自动选择算法，而是在 <code>Planner::PlanJoin()</code> 中根据 <code>force_join_</code> 配置生成对应的物理计划。</p>
+<hr>
+<h2>二、统一使用一条 SQL 和两张表</h2>
+<p>下面的五种算法都使用同一组教学数据，便于直接比较执行过程。</p>
+<div class="pair"><div class="subcard"><strong>左表 ja</strong><div class="tablewrap"><table><thead><tr><th style="text-align:right">k</th><th style="text-align:right">tag</th></tr></thead><tbody><tr><td style="text-align:right">2</td><td style="text-align:right">10</td></tr><tr><td style="text-align:right">1</td><td style="text-align:right">11</td></tr><tr><td style="text-align:right">2</td><td style="text-align:right">12</td></tr><tr><td style="text-align:right">4</td><td style="text-align:right">13</td></tr></tbody></table></div></div><div class="subcard"><strong>右表 jb</strong><div class="tablewrap"><table><thead><tr><th style="text-align:right">k</th><th style="text-align:right">tag</th></tr></thead><tbody><tr><td style="text-align:right">2</td><td style="text-align:right">21</td></tr><tr><td style="text-align:right">3</td><td style="text-align:right">23</td></tr><tr><td style="text-align:right">2</td><td style="text-align:right">22</td></tr><tr><td style="text-align:right">5</td><td style="text-align:right">24</td></tr></tbody></table></div></div></div>
+<pre><code class="language-sql">SELECT ja.tag, jb.tag
+FROM ja JOIN jb ON ja.k = jb.k;</code></pre>
+<p>正确结果包含四条记录：</p>
+<div class="tablewrap"><table><thead><tr><th style="text-align:right">ja.tag</th><th style="text-align:right">jb.tag</th></tr></thead><tbody><tr><td style="text-align:right">10</td><td style="text-align:right">21</td></tr><tr><td style="text-align:right">10</td><td style="text-align:right">22</td></tr><tr><td style="text-align:right">12</td><td style="text-align:right">21</td></tr><tr><td style="text-align:right">12</td><td style="text-align:right">22</td></tr></tbody></table></div>
+<p>两张表的连接键都存在重复值，因此键 <code>2</code> 产生 2 × 2 = 4 条匹配记录。</p>
+<p>五种算法找到的记录对相同，但访问数据、组织中间状态、产生结果的方式不同。没有 <code>ORDER BY</code> 时，输出顺序不要求一致。</p>
+<h2>三、连接算法是如何被调用的？</h2>
+<h3>1. Planner 生成物理计划</h3>
+<p>首先设置连接算法，并关闭查询优化，便于独立观察：</p>
+<pre><code class="language-sql">SET enable_optimizer = false;
+SET force_join = &#x27;none&#x27;;</code></pre>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/planner/planner.cpp#L523-L580">Planner::PlanJoin()</a>。</p>
+<p><code>PlanJoin()</code> 中已经能够获得：</p>
+<ul><li>左右子计划；</li><li>连接条件 <code>ja.k = jb.k</code>；</li><li>连接类型 <code>INNER JOIN</code>；</li><li>指定的连接算法。</li></ul>
+<p>不同配置对应不同的物理计划类型：</p>
+<div class="tablewrap"><table><thead><tr><th style="text-align:left">force_join</th><th style="text-align:left">OperatorType</th></tr></thead><tbody><tr><td style="text-align:left">none</td><td style="text-align:left">NESTEDLOOP</td></tr><tr><td style="text-align:left">block</td><td style="text-align:left">BLOCKJOIN</td></tr><tr><td style="text-align:left">index</td><td style="text-align:left">INDEXJOIN</td></tr><tr><td style="text-align:left">merge</td><td style="text-align:left">MERGEJOIN</td></tr><tr><td style="text-align:left">hash</td><td style="text-align:left">HASHJOIN</td></tr></tbody></table></div>
+<p>以 Basic NLJ 为例，得到如下物理计划：</p>
+<figure ><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 225" role="img" aria-label="运行时结构图"><rect x="95" y="8" width="150" height="48" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="170.0" y="32.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">ProjectionOperator</text><text x="170.0" y="47.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#174EA6">ja.tag, jb.tag</text><path d="M170 56 V77" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="65" y="77" width="210" height="54" rx="6" fill="#FFF0D7" stroke="#D9A352"/><text x="170.0" y="104.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#875100">NestedLoopJoinOperator</text><text x="170.0" y="119.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#875100">ja.k = jb.k</text><path d="M170 131 V149 H80 V168 M170 149 H260 V168" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="12" y="168" width="136" height="48" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="80.0" y="192.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">SeqScanOperator</text><text x="80.0" y="207.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">ja</text><rect x="192" y="168" width="136" height="48" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="260.0" y="192.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">SeqScanOperator</text><text x="260.0" y="207.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">jb</text></svg><div class="caption">此时只是计划对象，还没有执行连接操作。</div></figure>
+<h3>2. ExecutorFactory 创建执行器</h3>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/executor_factory.h">executor_factory.h</a></p>
+<p>工厂根据 <code>OperatorType</code> 创建具体执行器，并递归创建左右子执行器。</p>
+<figure ><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" role="img" aria-label="运行时结构图"><rect x="101" y="8" width="138" height="46" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="170.0" y="31.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">ProjectionExecutor</text><text x="170.0" y="46.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#174EA6">children_[0]</text><path d="M170 54 V76" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="51" y="76" width="238" height="78" rx="6" fill="#FFF0D7" stroke="#D9A352"/><text x="170" y="96" font-size="12" font-weight="bold" text-anchor="middle" fill="#875100">NestedLoopJoinExecutor</text><text x="65" y="115" font-size="11" font-weight="normal" text-anchor="start" fill="#875100">plan_ → 连接计划</text><text x="65" y="131" font-size="11" font-weight="normal" text-anchor="start" fill="#875100">current_left_ = nullptr</text><text x="65" y="145" font-size="10" font-weight="normal" text-anchor="start" fill="#875100">children_[0]           children_[1]</text><path d="M100 154 V177 H80 V189 M240 154 V177 H260 V189" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="11" y="189" width="138" height="44" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="80.0" y="211.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">SeqScanExecutor</text><text x="80.0" y="226.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">ja</text><rect x="191" y="189" width="138" height="44" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="260.0" y="211.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">SeqScanExecutor</text><text x="260.0" y="226.0" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">jb</text></svg><div class="caption">运行时执行器对象及其成员引用关系。</div></figure>
+<p>五种连接执行器都继承了同一个 <code>Executor</code> 基类：</p>
+<pre><code class="language-cpp">class Executor {
+ public:
+  virtual void Init() = 0;
+  virtual std::shared_ptr&lt;Record&gt; Next() = 0;
+
+ protected:
+  ExecutorContext &amp;context_;
+  std::vector&lt;std::shared_ptr&lt;Executor&gt;&gt; children_;
+};</code></pre>
+<p>因此，每一个连接执行器都可以通过：</p>
+<ul><li><code>children_[0]-&gt;Next()</code> 获取左侧记录；</li><li><code>children_[1]-&gt;Next()</code> 获取右侧记录。</li></ul>
+<p>连接执行器不需要关心子执行器是顺序扫描、过滤、排序，还是另一个连接执行器。</p>
+<h3>3. 谁驱动整个执行器树？</h3>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/database/database_engine.cpp#L283-L294">DatabaseEngine::ExecuteSql()</a>。</p>
+<p>关键代码：</p>
+<pre><code class="language-cpp">auto executor =
+    ExecutorFactory::CreateExecutor(*executor_context, plan);
+
+executor-&gt;Init();
+
+while (auto record = executor-&gt;Next()) {
+    writer.BeginRow();
+
+    for (const auto &amp;value : record-&gt;GetValues()) {
+        writer.WriteCell(value.ToString());
+    }
+
+    writer.EndRow();
+    record_count++;
+}</code></pre>
+<p><code>executor</code> 是根执行器，也就是 <code>ProjectionExecutor</code>。</p>
+<figure ><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 155" role="img" aria-label="运行时结构图"><rect x="80" y="5" width="180" height="27" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="170.0" y="22.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">DatabaseEngine</text><rect x="80" y="44" width="180" height="27" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="170.0" y="61.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">ProjectionExecutor</text><rect x="80" y="83" width="180" height="27" rx="6" fill="#FFF0D7" stroke="#D9A352"/><text x="170.0" y="100.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#875100">JoinExecutor</text><rect x="80" y="122" width="180" height="27" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="170.0" y="139.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">SeqScanExecutor</text><path d="M68 18 V141" stroke="#3984CE" stroke-width="2" fill="none"/><path d="M63 134 L68 142 L73 134" fill="#3984CE"/><path d="M272 141 V18" stroke="#319267" stroke-width="2" fill="none"/><path d="M267 25 L272 17 L277 25" fill="#319267"/><text x="33" y="67" font-size="11" font-weight="normal" text-anchor="middle" fill="#3984CE">Next()</text><text x="310" y="67" font-size="11" font-weight="normal" text-anchor="middle" fill="#319267">Record</text><text x="33" y="85" font-size="10" font-weight="normal" text-anchor="middle" fill="#334155">调用</text><text x="310" y="85" font-size="10" font-weight="normal" text-anchor="middle" fill="#334155">返回</text></svg></figure>
+<p>这就是火山模型：<strong>控制流自顶向下，数据流自底向上。</strong></p>
+<p>每次 <code>Next()</code> 返回一条记录，返回 <code>nullptr</code> 表示该执行器已经无法继续提供记录。</p>
+<p>下面正式进入五种连接算法的内部。</p>
+<hr>
+<h1>四、Basic Nested Loop Join</h1>
+<span class="badge info">基础嵌套循环连接</span>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/nested_loop_join_executor.cpp">nested_loop_join_executor.cpp</a></p>
+<h2>1. 运行机制</h2>
+<p>每取得一条左表记录，就重新扫描一次右表。</p>
+<figure id="nlj"><div class="simhead"><strong>逐次比较记录</strong><span class="caption" data-count>1 / 16 次比较</span></div><div class="pair"><div><div class="caption">外表 ja</div><div class="recrow names"><span>k</span><span>tag</span></div><div data-left><div class="recrow match"><span>2</span><span>10</span></div><div class="recrow "><span>1</span><span>11</span></div><div class="recrow "><span>2</span><span>12</span></div><div class="recrow "><span>4</span><span>13</span></div></div></div><div><div class="caption">内表 jb</div><div class="recrow names"><span>k</span><span>tag</span></div><div data-right><div class="recrow match"><span>2</span><span>21</span></div><div class="recrow "><span>3</span><span>23</span></div><div class="recrow "><span>2</span><span>22</span></div><div class="recrow "><span>5</span><span>24</span></div></div></div></div><div class="out center"><div class="formula" data-formula>2 = 2</div><strong data-message>匹配，返回 (10, 21)</strong></div><div class="caption">累计产生的记录对</div><div class="chips" data-pairs><span class="badge ok">10, 21</span></div><input id="nlj-range" type="range" min="0" max="15" step="1" value="0" aria-label="步骤"><div class="controls"><button data-action="reset" aria-label="重置">重置</button><span class="spacer"></span><button data-action="prev" disabled>上一步</button><button data-action="next" class="primary">下一次比较</button></div></figure>
+<h2>2. Init() 初始化了什么？</h2>
+<pre><code class="language-cpp">void NestedLoopJoinExecutor::Init() {
+    // 省略连接类型检查
+    children_[0]-&gt;Init();
+    current_left_.reset();
+}</code></pre>
+<p>注意：这里仅初始化左子执行器，右子执行器尚未初始化。</p>
+<p>此时：</p>
+<pre><code class="language-text">current_left_ = nullptr
+左表扫描器：已初始化
+右表扫描器：尚未初始化</code></pre>
+<h2>3. Next() 如何运行？</h2>
+<p>关键源码：</p>
+<pre><code class="language-cpp">while (true) {
+    if (!current_left_) {
+        current_left_ = children_[0]-&gt;Next();
+
+        if (!current_left_)
+            return nullptr;
+
+        children_[1]-&gt;Init();
+        ++context_.join_metrics.inner_scans;
+    }
+
+    auto right = children_[1]-&gt;Next();
+
+    if (!right) {
+        current_left_.reset();
+        continue;
+    }
+
+    // 省略计数和条件检查的部分代码
+    const auto p =
+        plan_-&gt;join_condition_-&gt;EvaluateJoin(
+            current_left_, right);
+
+    if (p.IsNull() || p.GetType() != Type::BOOL
+        || !p.GetValue&lt;bool&gt;())
+        continue;
+
+    return JoinRecords(*current_left_, *right);
+}</code></pre>
+<p>第一次调用 <code>Next()</code>：</p>
+<ol><li>从左子执行器取得 <code>Record(2, 10)</code>。</li><li>初始化右子执行器，从头扫描右表。</li><li>取得 <code>Record(2, 21)</code>。</li><li>判断 <code>2 = 2</code>，成立。</li><li>返回连接记录 <code>Record(2, 10, 2, 21)</code>。</li></ol>
+<p>那么第二次调用 <code>Next()</code> 为什么不会重新开始？</p>
+<p>因为 <code>current_left_</code> 是执行器的<strong>成员变量</strong>，第一次调用返回后，它仍然保存着 <code>(2, 10)</code>，右表扫描器也保留着当前位置。</p>
+<p>第二次调用直接继续扫描右表。</p>
+<h2>4. 连接条件是谁计算的？</h2>
+<p><code>plan_-&gt;join_condition_</code> 是一个 <code>Comparison</code> 表达式对象。</p>
+<figure ><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 153" role="img" aria-label="运行时结构图"><rect x="101" y="8" width="128" height="38" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="165.0" y="31.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">Comparison (=)</text><path d="M165 46 V62 H80 V77 M165 62 H250 V77" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="9" y="77" width="142" height="45" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="80.0" y="99.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">ja.k = 2</text><text x="80.0" y="114.5" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">left[0]</text><rect x="179" y="77" width="142" height="45" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="250.0" y="99.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">jb.k = 2</text><text x="250.0" y="114.5" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">right[0]</text><text x="165" y="145" font-size="12" font-weight="bold" text-anchor="middle" fill="#334155">EvaluateJoin() → true</text></svg></figure>
+<p><a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/operators/expressions/column_value.h"><code>ColumnValue::EvaluateJoin()</code></a> 根据 <code>is_left_</code> 和 <code>col_idx_</code>，知道应该从哪一条记录中获取哪一个字段。</p>
+<p><strong>因此，连接条件不是执行器重新解析 SQL 得到的，而是 Planner 已经构造好的表达式对象。</strong></p>
+<p>本例共扫描右表 4 次，进行 16 次谓词比较。</p>
+<hr>
+<h1>五、Block Nested Loop Join</h1>
+<span class="badge info">块嵌套循环连接</span>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/block_join_executor.h">block_join_executor.h</a></p>
+<h2>1. 相比 Basic 改变了什么？</h2>
+<p>Basic 每次只保留一条左表记录。</p>
+<p>Block 则一次保留一批左表记录，<strong>让一次右表扫描服务于这一批左表记录。</strong></p>
+<figure ><strong>Basic NLJ</strong><div class="hflow"><div class="bluetag">(2, 10)</div><span>→</span><div class="hpart">完整扫描 jb</div></div><div class="hflow"><div class="bluetag">(1, 11)</div><span>→</span><div class="hpart">完整扫描 jb</div></div><div class="hflow"><div class="bluetag">(2, 12)</div><span>→</span><div class="hpart">完整扫描 jb</div></div><div class="hflow"><div class="bluetag">(4, 13)</div><span>→</span><div class="hpart">完整扫描 jb</div></div><div class="caption">四条左表记录，四次右表扫描。</div><hr><strong>Block NLJ</strong><div class="hflow"><div class="bluebox"><div class="caption">block_</div><div class="whitebox">(2, 10)</div><div class="whitebox">(1, 11)</div><div class="whitebox">(2, 12)</div><div class="whitebox">(4, 13)</div></div><span>→</span><div class="hpart">完整扫描 jb<div class="caption">每条右记录与块内全部左记录比较</div></div></div><div class="caption">四条左表记录装入同一块时，只需一次右表扫描。</div></figure>
+<h2>2. 执行器如何构建数据块？</h2>
+<p>核心函数是 <code>LoadBlock()</code>。</p>
+<pre><code class="language-cpp">const size_t pages = context_.join_block_pages - 2;</code></pre>
+<p>例如设置：</p>
+<pre><code class="language-sql">SET join_block_pages = 5;</code></pre>
+<p>则外表块最多使用 3 个页面单位。</p>
+<p>HuaDB 的实现会从左子执行器不断获取记录：</p>
+<pre><code class="language-cpp">pending_ = children_[0]-&gt;Next();</code></pre>
+<p>判断记录所属页面，并在容量允许时放入块中：</p>
+<pre><code class="language-cpp">last_page = pending_-&gt;GetRid().page_id_;
+block_.push_back(std::move(pending_));</code></pre>
+<p>实际的成员变量包括：</p>
+<div class="tablewrap"><table><thead><tr><th style="text-align:left">变量</th><th style="text-align:left">作用</th></tr></thead><tbody><tr><td style="text-align:left"><code>block_</code></td><td style="text-align:left">当前左表记录批次</td></tr><tr><td style="text-align:left"><code>pending_</code></td><td style="text-align:left">尚未装入当前块的下一条记录</td></tr><tr><td style="text-align:left"><code>right_</code></td><td style="text-align:left">当前右表记录</td></tr><tr><td style="text-align:left"><code>index_</code></td><td style="text-align:left">当前比较到块内的哪条记录</td></tr></tbody></table></div>
+<p><strong>这里的 Block 并不是直接锁定或固定 BufferPool 中的物理页框。</strong> 当前实现按照基表记录的 RID 页面号分组，保存记录对象；对于派生记录，则按逻辑页面容量打包。</p>
+<h2>3. Next() 如何比较？</h2>
+<figure id="block"><div class="simhead"><strong>块内比较过程</strong><span class="caption" data-count>1/16</span></div><div class="interpair"><div class="subcard"><div class="caption">block_</div><div data-left><div class="recrow active"><span>2</span><span>10</span></div><div class="recrow "><span>1</span><span>11</span></div><div class="recrow "><span>2</span><span>12</span></div><div class="recrow "><span>4</span><span>13</span></div></div></div><span aria-hidden="true">↔</span><div class="subcard"><div class="caption">右表扫描器</div><div data-right><div class="recrow active"><span>2</span><span>21</span></div><div class="recrow "><span>3</span><span>23</span></div><div class="recrow "><span>2</span><span>22</span></div><div class="recrow "><span>5</span><span>24</span></div></div></div></div><div class="center"><strong data-message>index_ = 0 · 当前右记录 = (2, 21)</strong></div><div class="caption">已找到的匹配对</div><div class="chips" data-pairs><span class="badge ok">10, 21</span></div><input id="block-range" type="range" min="0" max="15" step="1" value="0" aria-label="步骤"><div class="controls"><button data-action="reset" aria-label="重置">重置</button><span class="spacer"></span><button data-action="prev" disabled>上一步</button><button data-action="next" class="primary">下一次比较</button></div></figure>
+<p>对应关键代码：</p>
+<pre><code class="language-cpp">if (index_ == block_.size()) {
+    right_ = children_[1]-&gt;Next();
+    index_ = 0;
+    continue;
+}
+
+const auto &amp;left = block_[index_++];
+
+auto p =
+    plan_-&gt;join_condition_-&gt;EvaluateJoin(left, right_);</code></pre>
+<p>当一条右表记录与整个块比较完毕，才获取下一条右表记录。</p>
+<p>右表扫描完毕后，清空当前块，加载下一个块，再次扫描右表。</p>
+<p><strong>Block NLJ 减少的是内表重复扫描次数，而不是谓词比较次数。</strong></p>
+<p>本例仍然需要 16 次比较，但在一个块装完左表时，右表只需扫描一次。</p>
+<hr>
+<h1>六、Indexed Nested Loop Join</h1>
+<span class="badge info">索引嵌套循环连接</span>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/indexed_join_executor.h">indexed_join_executor.h</a></p>
+<h2>1. HuaDB 中的索引到底是什么？</h2>
+<p>这需要特别区分课本原理和当前实现。</p>
+<p>课本通常假设右表已经建立持久化索引，而本项目是在查询执行期间，为右子执行器返回的可见记录构建一个<strong>临时有序索引</strong>。</p>
+<p>实际使用的数据结构：</p>
+<pre><code class="language-cpp">using Index = std::multimap&lt;JoinKey, long, IndexLess&gt;;
+
+Index index_;
+std::unique_ptr&lt;JoinTempFile&gt; file_;</code></pre>
+<p>其中：</p>
+<ul><li>Key：连接键 <code>jb.k</code>，经过类型规范化。</li><li>Value：记录在临时文件中的字节偏移量。</li><li><code>multimap</code>：允许同一个键对应多个记录。</li></ul>
+<h2>2. Init()：构建索引</h2>
+<figure ><div class="caption">右表 jb</div><div class="quad"><div class="subcard center"><strong>(2,21)</strong></div><div class="subcard center"><strong>(3,23)</strong></div><div class="subcard center"><strong>(2,22)</strong></div><div class="subcard center"><strong>(5,24)</strong></div></div><div class="arrow" aria-hidden="true">↓</div><div class="pair"><div class="bluebox"><strong>内存中的 index_</strong><div class="tablewrap"><table><thead><tr><th style="text-align:right">键</th><th style="text-align:right">偏移量</th></tr></thead><tbody><tr><td style="text-align:right">2</td><td style="text-align:right">0</td></tr><tr><td style="text-align:right">2</td><td style="text-align:right">48</td></tr><tr><td style="text-align:right">3</td><td style="text-align:right">24</td></tr><tr><td style="text-align:right">5</td><td style="text-align:right">72</td></tr></tbody></table></div></div><div class="orangebox"><strong>临时记录文件</strong><div class="tablewrap"><table><thead><tr><th style="text-align:right">偏移量</th><th style="text-align:left">记录</th></tr></thead><tbody><tr><td style="text-align:right">0</td><td style="text-align:left">(2,21)</td></tr><tr><td style="text-align:right">24</td><td style="text-align:left">(3,23)</td></tr><tr><td style="text-align:right">48</td><td style="text-align:left">(2,22)</td></tr><tr><td style="text-align:right">72</td><td style="text-align:left">(5,24)</td></tr></tbody></table></div></div></div><div class="caption">偏移量按本例两列非空 INT 记录的序列化格式推导：13 字节记录头 + 1 字节空值位图 + 8 字节字段 + 2 字节长度前缀。</div></figure>
+<p>关键源码：</p>
+<pre><code class="language-cpp">while (auto r = children_[1]-&gt;Next()) {
+    auto k = NormalizeJoinKey(
+        plan_-&gt;right_key_-&gt;Evaluate(r));
+
+    if (!k) continue;
+
+    // 省略工作内存检查
+
+    index_.emplace(std::move(*k), file_-&gt;Append(*r));
+}</code></pre>
+<p>真正负责写入临时文件的是 <code>JoinTempFile::Append()</code>。</p>
+<p>它序列化右表记录，追加到文件末尾，并返回字节偏移量。</p>
+<h2>3. Next()：查询索引并读取记录</h2>
+<figure id="indexprobe"><div class="caption">选择当前左表记录</div><div class="tabs" role="group" aria-label="选择左表记录"><button data-row="0" aria-pressed="true">(2,10)</button><button data-row="1" aria-pressed="false">(1,11)</button><button data-row="2" aria-pressed="false">(2,12)</button><button data-row="3" aria-pressed="false">(4,13)</button></div><div class="out center"><strong data-query>index_.equal_range(2)</strong></div><div class="pair"><div class="subcard"><div class="caption">命中的索引项</div><div data-index><div class="recrow match"><span>2</span><span>0</span></div><div class="recrow match"><span>2</span><span>48</span></div></div></div><div class="subcard"><div class="caption">临时文件读取</div><div data-file><div class="recrow match"><span>0</span><span>(2,21)</span></div><div class="recrow "><span>24</span><span>(3,23)</span></div><div class="recrow match"><span>48</span><span>(2,22)</span></div><div class="recrow "><span>72</span><span>(5,24)</span></div></div></div></div><hr><div class="caption">逐条返回匹配结果</div><div class="chips" data-pairs><span class="badge ok">(10, 21)</span><span class="badge ok">(10, 22)</span></div></figure>
+<p>关键源码：</p>
+<pre><code class="language-cpp">const auto range = index_.equal_range(*k);
+
+it_ = range.first;
+end_ = range.second;</code></pre>
+<p>查找得到匹配区间后：</p>
+<pre><code class="language-cpp">if (it_ != end_) {
+    auto r = file_-&gt;Read(
+        (it_++)-&gt;second,
+        plan_-&gt;GetChildren()[1]-&gt;OutputColumns());
+
+    return JoinRecords(*current_, *r);
+}</code></pre>
+<p>注意 <code>it_</code> 和 <code>end_</code> 都是成员变量。每次 <code>Next()</code> 只读取一条命中的右表记录，下一次调用则继续遍历匹配区间。</p>
+<p>本例产生：</p>
+<ul><li>右表基础扫描：1 次；</li><li>临时记录写入：4 次；</li><li>索引查找：4 次；</li><li>临时记录读取：4 次。</li></ul>
+<p><strong>本实现没有使用持久化 B+ 树，也没有通过基表 RID 回表，而是通过临时文件偏移量读取记录。</strong></p>
+<hr>
+<h1>七、Sort-Merge Join</h1>
+<span class="badge info">排序归并连接</span>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/merge_join_executor.cpp">merge_join_executor.cpp</a></p>
+<h2>1. 排序究竟是谁完成的？</h2>
+<p>不是 <code>MergeJoinExecutor</code> 自己排序。</p>
+<p>在规划阶段，<code>Planner::PlanJoin()</code> 已经向左右子计划各插入一个 <code>OrderByOperator</code>。</p>
+<figure ><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" role="img" aria-label="运行时结构图"><rect x="95" y="5" width="150" height="34" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="170.0" y="26.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">Projection</text><path d="M170 39 V54" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="80" y="54" width="180" height="41" rx="6" fill="#FFF0D7" stroke="#D9A352"/><text x="170.0" y="74.5" font-size="12" font-weight="bold" text-anchor="middle" fill="#875100">MergeJoin</text><text x="170.0" y="89.5" font-size="11" font-weight="normal" text-anchor="middle" fill="#875100">ja.k = jb.k</text><path d="M170 95 V109 H80 V124 M170 109 H260 V124" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="15" y="124" width="130" height="34" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="80.0" y="145.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">OrderBy(ja.k)</text><rect x="195" y="124" width="130" height="34" rx="6" fill="#E8F0FE" stroke="#6392D9"/><text x="260.0" y="145.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#174EA6">OrderBy(jb.k)</text><path d="M80 158 V177 M260 158 V177" stroke="#6B7B8A" stroke-width="1" fill="none"/><rect x="15" y="177" width="130" height="34" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="80.0" y="198.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">SeqScan(ja)</text><rect x="195" y="177" width="130" height="34" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="260.0" y="198.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#286637">SeqScan(jb)</text></svg></figure>
+<p><a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/orderby_executor.cpp"><code>OrderByExecutor::Next()</code></a> 在第一次被调用时，收集全部子执行器记录，然后使用：</p>
+<pre><code class="language-cpp">std::stable_sort(records_.begin(), records_.end(), ...);</code></pre>
+<p>完成内存排序。</p>
+<p>排序后的数据：</p>
+<div class="pair"><div class="subcard"><strong>左侧排序结果</strong><div class="tablewrap"><table><thead><tr><th style="text-align:right">k</th><th style="text-align:right">tag</th></tr></thead><tbody><tr><td style="text-align:right">1</td><td style="text-align:right">11</td></tr><tr><td style="text-align:right">2</td><td style="text-align:right">10</td></tr><tr><td style="text-align:right">2</td><td style="text-align:right">12</td></tr><tr><td style="text-align:right">4</td><td style="text-align:right">13</td></tr></tbody></table></div></div><div class="subcard"><strong>右侧排序结果</strong><div class="tablewrap"><table><thead><tr><th style="text-align:right">k</th><th style="text-align:right">tag</th></tr></thead><tbody><tr><td style="text-align:right">2</td><td style="text-align:right">21</td></tr><tr><td style="text-align:right">2</td><td style="text-align:right">22</td></tr><tr><td style="text-align:right">3</td><td style="text-align:right">23</td></tr><tr><td style="text-align:right">5</td><td style="text-align:right">24</td></tr></tbody></table></div></div></div>
+<h2>2. MergeJoinExecutor 如何归并？</h2>
+<p>执行器保存了如下成员变量：</p>
+<pre><code class="language-cpp">std::shared_ptr&lt;Record&gt; left_, right_;
+std::vector&lt;std::shared_ptr&lt;Record&gt;&gt; group_;
+std::optional&lt;JoinKey&gt; group_key_;
+size_t match_pos_;</code></pre>
+<p>左右记录指针分别向前移动：</p>
+<pre><code class="language-cpp">if (*lk &lt; *rk) {
+    left_ = children_[0]-&gt;Next();
+    continue;
+}
+
+if (*rk &lt; *lk) {
+    right_ = children_[1]-&gt;Next();
+    continue;
+}</code></pre>
+<p>但如果两个键相等呢？</p>
+<p>不能仅仅输出当前记录，然后左右指针同时移动。因为两边都可能出现重复键。</p>
+<h2>3. 如何处理重复键？</h2>
+<figure id="merge"><div class="simhead"><strong>重复键归并过程</strong><span class="caption" data-count>1/9</span></div><div class="pair"><div class="subcard"><div class="caption">left_</div><div data-left><div class="recrow active"><span>1</span><span>11</span></div><div class="recrow "><span>2</span><span>10</span></div><div class="recrow "><span>2</span><span>12</span></div><div class="recrow "><span>4</span><span>13</span></div></div></div><div class="subcard"><div class="caption">right_</div><div data-right><div class="recrow active"><span>2</span><span>21</span></div><div class="recrow "><span>2</span><span>22</span></div><div class="recrow "><span>3</span><span>23</span></div><div class="recrow "><span>5</span><span>24</span></div></div></div></div><div class="out"><div class="caption">group_：右侧相等键记录组</div><div data-group>空</div></div><strong data-message>左键 1 小于右键 2，左侧前进。</strong><div class="chips" data-pairs></div><input id="merge-range" type="range" min="0" max="8" step="1" value="0" aria-label="步骤"><div class="controls"><button data-action="reset" aria-label="重置">重置</button><span class="spacer"></span><button data-action="prev" disabled>上一步</button><button data-action="next" class="primary">下一步</button></div></figure>
+<p>源码中，通过 <code>group_</code> 缓存右侧连续相等的记录。</p>
+<pre><code class="language-cpp">group_.push_back(std::move(right_));
+right_ = children_[1]-&gt;Next();</code></pre>
+<p>然后通过 <code>match_pos_</code> 逐条返回：</p>
+<pre><code class="language-cpp">if (match_pos_ &lt; group_.size()) {
+    return JoinRecords(*left_, *group_[match_pos_++]);
+}
+
+match_pos_ = 0;
+left_ = children_[0]-&gt;Next();</code></pre>
+<p>如果下一条左记录的连接键仍然相等，就重新遍历这一组右记录，从而保证重复键产生完整的笛卡尔匹配。</p>
+<p><strong>当前项目实现的是内存排序加流式归并，并未实现外部归并排序。</strong></p>
+<hr>
+<h1>八、Hash Join</h1>
+<span class="badge info">哈希连接</span>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/hash_join_executor.cpp">hash_join_executor.cpp</a></p>
+<h2>1. Init()：Build 阶段</h2>
+<p>它在内存中建立如下数据结构：</p>
+<pre><code class="language-cpp">using Key = std::variant&lt;double, std::string&gt;;
+using Bucket = std::vector&lt;std::shared_ptr&lt;Record&gt;&gt;;
+
+std::unordered_map&lt;Key, Bucket, CountHash, CountEqual&gt;
+    buckets_;</code></pre>
+<p>与索引连接不同，哈希表直接保存右表记录的智能指针，而不是临时文件偏移量。</p>
+<figure ><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" role="img" aria-label="运行时结构图"><text x="170" y="16" font-size="12" font-weight="bold" text-anchor="middle" fill="#334155">右子执行器返回的四条记录</text><rect x="5" y="27" width="78" height="31" rx="4" fill="#E8F0FE" stroke="#6392D9"/><text x="44" y="47" font-size="12" font-weight="normal" text-anchor="middle" fill="#174EA6">(2,21)</text><rect x="89" y="27" width="78" height="31" rx="4" fill="#E8F0FE" stroke="#6392D9"/><text x="128" y="47" font-size="12" font-weight="normal" text-anchor="middle" fill="#174EA6">(3,23)</text><rect x="173" y="27" width="78" height="31" rx="4" fill="#E8F0FE" stroke="#6392D9"/><text x="212" y="47" font-size="12" font-weight="normal" text-anchor="middle" fill="#174EA6">(2,22)</text><rect x="257" y="27" width="78" height="31" rx="4" fill="#E8F0FE" stroke="#6392D9"/><text x="296" y="47" font-size="12" font-weight="normal" text-anchor="middle" fill="#174EA6">(5,24)</text><path d="M170 64 V86" stroke="#6B7B8A" stroke-width="1" fill="none"/><path d="M165 80 L170 88 L175 80" fill="#6B7B8A"/><text x="185" y="79" font-size="10" font-weight="normal" text-anchor="start" fill="#334155">提取连接键</text><rect x="8" y="94" width="324" height="119" rx="6" fill="#E7F4E8" stroke="#76AC80"/><text x="20" y="112" font-size="11" font-weight="bold" text-anchor="start" fill="#286637">buckets_</text><rect x="20" y="121" width="45" height="22" rx="3" fill="#C2E7C8" stroke="none"/><text x="42" y="136" font-size="12" font-weight="normal" text-anchor="middle" fill="#286637">2</text><path d="M66 132 H96" stroke="#438B52" stroke-width="1.5" fill="none"/><rect x="98" y="121" width="88" height="22" rx="3" fill="#FFFFFF" stroke="#76AC80"/><text x="142" y="136" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">(2,21)</text><rect x="197" y="121" width="88" height="22" rx="3" fill="#FFFFFF" stroke="#76AC80"/><text x="241" y="136" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">(2,22)</text><rect x="20" y="149" width="45" height="22" rx="3" fill="#C2E7C8" stroke="none"/><text x="42" y="164" font-size="12" font-weight="normal" text-anchor="middle" fill="#286637">3</text><path d="M66 160 H96" stroke="#438B52" stroke-width="1.5" fill="none"/><rect x="98" y="149" width="88" height="22" rx="3" fill="#FFFFFF" stroke="#76AC80"/><text x="142" y="164" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">(3,23)</text><rect x="20" y="177" width="45" height="22" rx="3" fill="#C2E7C8" stroke="none"/><text x="42" y="192" font-size="12" font-weight="normal" text-anchor="middle" fill="#286637">5</text><path d="M66 188 H96" stroke="#438B52" stroke-width="1.5" fill="none"/><rect x="98" y="177" width="88" height="22" rx="3" fill="#FFFFFF" stroke="#76AC80"/><text x="142" y="192" font-size="11" font-weight="normal" text-anchor="middle" fill="#286637">(5,24)</text></svg><div class="caption">按键展示 unordered_map 的逻辑映射关系，不代表真实哈希桶的编号或内存布局。</div></figure>
+<p>关键源码：</p>
+<pre><code class="language-cpp">while (auto record = children_[1]-&gt;Next()) {
+    auto key = MakeKey(
+        plan_-&gt;right_key_-&gt;Evaluate(record));
+
+    if (key) {
+        // 省略工作内存检查
+        buckets_[*key].push_back(std::move(record));
+    }
+}</code></pre>
+<p>在 <code>Init()</code> 阶段，必须先扫描完右表，创建完整哈希表。</p>
+<h2>2. Next()：Probe 阶段</h2>
+<figure id="hashprobe"><div class="caption">选择左表记录</div><div class="tabs" role="group" aria-label="选择左表记录"><button data-row="0" aria-pressed="true">(2,10)</button><button data-row="1" aria-pressed="false">(1,11)</button><button data-row="2" aria-pressed="false">(2,12)</button><button data-row="3" aria-pressed="false">(4,13)</button></div><div class="out center"><strong data-query>buckets_.find(2)</strong></div><div data-buckets><div class="hashrow match"><strong>2</strong><span>→</span><span class="hashitem">(2,21)</span><span class="hashitem">(2,22)</span></div><div class="hashrow "><strong>3</strong><span>→</span><span class="hashitem">(3,23)</span></div><div class="hashrow "><strong>5</strong><span>→</span><span class="hashitem">(5,24)</span></div></div><div class="caption">返回的匹配记录</div><div class="chips" data-pairs><span class="badge ok">(10, 21)</span><span class="badge ok">(10, 22)</span></div></figure>
+<p>关键源码：</p>
+<pre><code class="language-cpp">current_left_ = children_[0]-&gt;Next();
+
+if (!current_left_)
+    return nullptr;
+
+const auto key = MakeKey(
+    plan_-&gt;left_key_-&gt;Evaluate(current_left_));
+
+if (!key) continue;
+
+const auto it = buckets_.find(*key);
+
+if (it != buckets_.end())
+    matches_ = &amp;it-&gt;second;</code></pre>
+<p>取得匹配记录组之后，每次调用 <code>Next()</code> 返回其中一条：</p>
+<pre><code class="language-cpp">if (matches_ &amp;&amp; match_pos_ &lt; matches_-&gt;size()) {
+    return JoinRecords(
+        *current_left_,
+        *(*matches_)[match_pos_++]);
+}</code></pre>
+<p>本例需要构建 4 条右记录，进行 4 次左记录探测，产生 4 条结果。</p>
+<p>这里的探测次数不等于实际哈希函数调用次数或哈希冲突比较次数。</p>
+<p><strong>当前实现固定由右侧构建哈希表、左侧进行探测，并未根据两侧数据量自动选择构建侧，也未实现 Grace Hash Join 或外部分区溢写。</strong></p>
+<hr>
+<h1>九、五种算法最终如何产生 SQL 查询结果？</h1>
+<p>五种执行器有一个共同使用的函数：</p>
+<p><a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/src/executors/join_support.h"><code>JoinRecords()</code></a>。</p>
+<pre><code class="language-cpp">auto out = std::make_shared&lt;Record&gt;(l);
+out-&gt;Append(r);
+return out;</code></pre>
+<figure ><div class="hflow centered"><div class="bluebox center"><div class="caption">左 Record</div><strong class="big">(2, 10)</strong></div><span>+</span><div class="greenbox center"><div class="caption">右 Record</div><strong class="big">(2, 21)</strong></div></div><div class="arrow" aria-hidden="true">↓</div><div class="node ">JoinRecords()<div class="big">(2, 10, 2, 21)</div></div><div class="arrow" aria-hidden="true">↓</div><div class="node ">ProjectionExecutor::Next()<div class="caption">提取 ja.tag、jb.tag</div><div class="big">(10, 21)</div></div><div class="arrow" aria-hidden="true">↓</div><div class="greenbox center"><strong>ResultWriter</strong><div>10　　21</div></div></figure>
+<p>连接算法负责找到匹配记录并拼接，投影执行器负责取出 SQL 所要求的列。两者职责不同。</p>
+<hr>
+<h1>十、五种算法的本质区别</h1>
+<div class="tablewrap"><table><thead><tr><th style="text-align:left">算法</th><th style="text-align:left">Init 阶段</th><th style="text-align:left">Next 阶段</th><th style="text-align:left">主要中间状态</th></tr></thead><tbody><tr><td style="text-align:left">Basic NLJ</td><td style="text-align:left">初始化左侧</td><td style="text-align:left">逐记录重复扫描右侧</td><td style="text-align:left">当前左记录</td></tr><tr><td style="text-align:left">Block NLJ</td><td style="text-align:left">初始化左侧</td><td style="text-align:left">加载块，按块扫描右侧</td><td style="text-align:left">左记录块</td></tr><tr><td style="text-align:left">Indexed NLJ</td><td style="text-align:left">构建右侧临时索引</td><td style="text-align:left">查索引，读取记录</td><td style="text-align:left">有序索引、临时文件</td></tr><tr><td style="text-align:left">Sort-Merge</td><td style="text-align:left">初始化左右排序算子</td><td style="text-align:left">触发排序及有序归并</td><td style="text-align:left">排序数组、重复键组</td></tr><tr><td style="text-align:left">Hash Join</td><td style="text-align:left">构建右侧哈希表</td><td style="text-align:left">左记录探测哈希表</td><td style="text-align:left">哈希表、匹配记录组</td></tr></tbody></table></div>
+<p>对于本文使用的两张小表：</p>
+<figure ><strong>右侧基础扫描次数</strong><div class="barrow"><span>Basic NLJ</span><div class="bar"><div style="width:100.0%"></div></div><strong>4</strong></div><div class="barrow"><span>Block NLJ</span><div class="bar"><div style="width:25.0%"></div></div><strong>1</strong></div><div class="barrow"><span>Indexed NLJ</span><div class="bar"><div style="width:25.0%"></div></div><strong>1</strong></div><div class="barrow"><span>Sort-Merge</span><div class="bar"><div style="width:25.0%"></div></div><strong>1</strong></div><div class="barrow"><span>Hash Join</span><div class="bar"><div style="width:25.0%"></div></div><strong>1</strong></div><div class="caption">计数依据本文场景的源码推演；Block 假设四条左记录装入同一块。扫描次数不等于物理磁盘 I/O 次数。</div></figure>
+<p>还需要注意：后面四种算法虽然减少了重复基础扫描，但分别引入了块缓存、索引构建、排序或者哈希表构建的开销。</p>
+<p>这也正是课程项目对照实验需要测量的行为差异。</p>
+<h2>最后需要形成的运行时认识</h2>
+<p>五种连接算法并不是数据库中五个独立运行的服务，而是五种可以替换的<strong>物理连接执行器</strong>。</p>
+<p>它们拥有相同的 <code>Init()</code> 和 <code>Next()</code> 接口，共用数据库的存储、事务和缓冲池服务，但通过不同的数据结构和执行状态组织匹配过程。</p>
+<p>本次讲解已依据当前分支的真实源码核对。仓库已有<a href="https://github.com/q3483109023/huadb/blob/7825144dda7d6b0c5058a8a83bc1c3cfb676c8da/results/five_join_20261217_102403/validation.log">历史验证日志</a>，记录了 96 项五算法正确性与健壮性检查通过。本文使用的数据、交互演示和具体计数属于源码机制推演，并非本次重新运行 HuaDB 所采集的真实执行轨迹。</p></main><aside>归档说明：保留原答复正文、章节、链接及示例；原交互图与控件使用独立 HTML、SVG 和 JavaScript 重建，样式并非像素级复刻。源码链接指向需要相应权限的仓库。交互仍为原答复中的教学推演，不是数据库实时运行轨迹。</aside><script>"use strict";
+(() => {
+  const L=[[2,10],[1,11],[2,12],[4,13]], R=[[2,21],[3,23],[2,22],[5,24]];
+  const SL=L.slice().sort((a,b)=>a[0]-b[0]), SR=R.slice().sort((a,b)=>a[0]-b[0]);
+  const tup=r=>"("+r.join(",")+")", ts=r=>"("+r.join(", ")+")";
+  const badge=s=>'<span class="badge ok">'+s+'</span>';
+  const rec=(r,cls="")=>'<div class="recrow '+cls+'"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>';
+  const pairs=(xs,parens=false)=>xs.map(x=>badge(parens?ts(x):x.join(", "))).join("");
+  const q=(root,sel)=>root.querySelector(sel);
+  const set=(root,sel,v)=>{q(root,sel).textContent=v};
+  const html=(root,sel,v)=>{q(root,sel).innerHTML=v};
+  function stepper(id,max,render){
+    const root=document.getElementById(id), range=q(root,'input[type=range]');
+    let step=0;
+    function update(s){
+      step=Math.max(0,Math.min(max,Number(s)||0));
+      range.value=String(step);
+      q(root,'[data-action=prev]').disabled=step===0;
+      q(root,'[data-action=next]').disabled=step===max;
+      render(root,step);
+    }
+    range.addEventListener("input",()=>update(range.value));
+    q(root,'[data-action=reset]').addEventListener("click",()=>update(0));
+    q(root,'[data-action=prev]').addEventListener("click",()=>update(step-1));
+    q(root,'[data-action=next]').addEventListener("click",()=>update(step+1));
+    update(0);
+  }
+  function compareState(step,block){
+    const loc=i=>block?[i%R.length,Math.floor(i/L.length)]:[Math.floor(i/R.length),i%R.length];
+    const [li,ri]=loc(step),l=L[li],r=R[ri], matched=l[0]===r[0],out=[];
+    for(let i=0;i<=step;i++){const [a,b]=loc(i);if(L[a][0]===R[b][0])out.push([L[a][1],R[b][1]])}
+    return {li,ri,l,r,matched,out};
+  }
+  stepper("nlj",15,(root,step)=>{
+    const {li,ri,l,r,matched,out}=compareState(step,false);
+    set(root,"[data-count]",(step+1)+" / 16 次比较");
+    html(root,"[data-left]",L.map((x,i)=>rec(x,i===li?(matched?"match":"active"):"")).join(""));
+    html(root,"[data-right]",R.map((x,i)=>rec(x,i===ri?(matched?"match":"active"):"")).join(""));
+    set(root,"[data-formula]",l[0]+(matched?" = ":" ≠ ")+r[0]);
+    set(root,"[data-message]",matched?"匹配，返回 "+ts([l[1],r[1]]):"不匹配，继续扫描右表");
+    q(root,"[data-message]").style.color=matched?"#286637":"#64748b";
+    html(root,"[data-pairs]",out.length?pairs(out):'<span class="caption">暂无</span>');
+  });
+  stepper("block",15,(root,step)=>{
+    const {li,ri,r,out}=compareState(step,true);
+    set(root,"[data-count]",(step+1)+"/16");
+    html(root,"[data-left]",L.map((x,i)=>rec(x,i===li?"active":"")).join(""));
+    html(root,"[data-right]",R.map((x,i)=>rec(x,i===ri?"active":"")).join(""));
+    set(root,"[data-message]","index_ = "+li+" · 当前右记录 = "+ts(r));
+    html(root,"[data-pairs]",pairs(out));
+  });
+  // Preserve the nine original teaching checkpoints, including their exact descriptions.
+  const mergeFrames=[
+    {l:0,r:0,g:false,txt:"左键 1 小于右键 2，左侧前进。",out:[]},
+    {l:1,r:0,g:false,txt:"两个键均为 2，开始收集右侧连续相等记录。",out:[]},
+    {l:1,r:2,g:true,txt:"右侧键 2 的记录组已经收集完成。",out:[]},
+    {l:1,r:2,g:true,txt:"第一条左记录，与组中第一条右记录匹配。",out:[[10,21]]},
+    {l:1,r:2,g:true,txt:"保持左记录不变，继续返回该组的第二条匹配。",out:[[10,21],[10,22]]},
+    {l:2,r:2,g:true,txt:"下一条左记录的键仍是 2，重新遍历右侧记录组。",out:[[10,21],[10,22],[12,21]]},
+    {l:2,r:2,g:true,txt:"同一记录组的最后一条匹配。",out:[[10,21],[10,22],[12,21],[12,22]]},
+    {l:3,r:2,g:false,txt:"左键变为 4，清空旧记录组，继续归并。",out:[[10,21],[10,22],[12,21],[12,22]]},
+    {l:3,r:3,g:false,txt:"右键由 3 前进至 5，左键 4 无匹配，归并结束。",out:[[10,21],[10,22],[12,21],[12,22]]}
+  ];
+  stepper("merge",8,(root,step)=>{
+    const f=mergeFrames[step];
+    set(root,"[data-count]",(step+1)+"/9");
+    html(root,"[data-left]",SL.map((x,i)=>rec(x,i===f.l?"active":"")).join(""));
+    html(root,"[data-right]",SR.map((x,i)=>rec(x,i===f.r?"active":f.g&&i<2?"match":"")).join(""));
+    html(root,"[data-group]",f.g?SR.filter(r=>r[0]===2).map(r=>badge(tup(r))).join(" "):'<span class="caption">空</span>');
+    set(root,"[data-message]",f.txt);
+    html(root,"[data-pairs]",pairs(f.out,true));
+  });
+  function rowChooser(id,render){
+    const root=document.getElementById(id),buttons=Array.from(root.querySelectorAll("button[data-row]"));
+    function update(i){
+      buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+      render(root,L[i]);
+    }
+    buttons.forEach((b,i)=>b.addEventListener("click",()=>update(i)));
+    update(0);
+  }
+  rowChooser("indexprobe",(root,l)=>{
+    const matches=R.map((r,i)=>({r,offset:24*i})).filter(x=>x.r[0]===l[0]);
+    set(root,"[data-query]","index_.equal_range("+l[0]+")");
+    html(root,"[data-index]",matches.length?matches.map(x=>rec([x.r[0],x.offset],"match")).join(""):'<span class="caption">无匹配项</span>');
+    html(root,"[data-file]",R.map((r,i)=>rec([i*24,tup(r)],r[0]===l[0]?"match":"")).join(""));
+    html(root,"[data-pairs]",matches.length?pairs(matches.map(x=>[l[1],x.r[1]]),true):'<span class="caption">无结果，继续获取下一条左记录。</span>');
+  });
+  rowChooser("hashprobe",(root,l)=>{
+    const buckets=new Map();
+    for(const r of R){if(!buckets.has(r[0]))buckets.set(r[0],[]);buckets.get(r[0]).push(r)}
+    const matches=buckets.get(l[0])||[];
+    set(root,"[data-query]","buckets_.find("+l[0]+")");
+    html(root,"[data-buckets]",Array.from(buckets,([k,rows])=>'<div class="hashrow '+(k===l[0]?"match":"")+'"><strong>'+k+'</strong><span>→</span>'+rows.map(r=>'<span class="hashitem">'+tup(r)+'</span>').join("")+'</div>').join(""));
+    html(root,"[data-pairs]",matches.length?pairs(matches.map(r=>[l[1],r[1]]),true):'<span class="caption">查找失败，继续下一条左记录。</span>');
+  });
+})();
+</script></body></html>
