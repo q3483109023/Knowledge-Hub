@@ -763,5 +763,19 @@
     "summary": "追踪右表哈希表构建和三次 Next() 调用，比较五种连接算法如何保存执行进度。",
     "date": "2026-12-20",
     "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-hash-join-match-pos.html"
+  },
+  {
+    "id": "2026-12-21-philosophy-and-meta-knowledge",
+    "title": "哲学与元知识的关系",
+    "category": "思维与论证",
+    "tags": [
+      "哲学",
+      "元知识",
+      "元研究",
+      "哲学分支"
+    ],
+    "summary": "区分哲学对世界本身的研究和对知识的反思，说明“XX哲学”的五种命名方式。",
+    "date": "2026-12-21",
+    "path": "pages/thinking-and-argumentation/2026-12-21-philosophy-and-meta-knowledge.html"
   }
 ]
