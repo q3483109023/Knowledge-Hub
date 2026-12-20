@@ -672,5 +672,20 @@
     "summary": "沿同一 SQL 和两张表追踪物理计划、执行器创建、五种连接算法的 Init/Next、数据结构和结果返回，保留五处交互演示及源码链接。",
     "date": "2026-12-19",
     "path": "pages/computer-science/advanced-database/query-processing/2026-12-19-huadb-five-join-algorithms.html"
+  },
+  {
+    "id": "2026-12-20-huadb-basic-block-nlj-scans",
+    "title": "HuaDB：为什么 Block NLJ 和 Basic NLJ 比较次数相同，扫描次数却不同？",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Basic NLJ",
+      "Block NLJ",
+      "扫描次数",
+      "谓词比较"
+    ],
+    "summary": "用四条外表记录和三条内表记录对比两种扫描方式，结合 E1 实验解释分块如何减少扫描开销。",
+    "date": "2026-12-20",
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-basic-block-nlj-scans.html"
   }
 ]
