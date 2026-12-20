@@ -702,5 +702,21 @@
     "summary": "用三次 Next() 调用追踪外表记录、同键索引区间和临时文件偏移量，并比较三种嵌套循环连接。",
     "date": "2026-12-20",
     "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-indexed-nlj.html"
+  },
+  {
+    "id": "2026-12-20-huadb-serializability-recoverability",
+    "title": "HuaDB 的隔离级别、可串行化与可恢复调度",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "事务隔离",
+      "可串行化",
+      "可恢复调度",
+      "写偏差",
+      "SSI"
+    ],
+    "summary": "用医生值班案例解释写偏差，对照 HuaDB 的快照和锁实现，再用提交顺序说明可串行化与可恢复性的区别。",
+    "date": "2026-12-20",
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-20-huadb-serializability-recoverability.html"
   }
 ]

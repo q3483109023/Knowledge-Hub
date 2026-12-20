@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 的隔离级别、可串行化与可恢复调度</title>
+<style>
+body{max-width:760px;margin:auto;padding:24px 5vw 64px;font:16px/1.8 system-ui,sans-serif;color:#202123}nav{font-size:14px;border-bottom:1px solid #ddd;padding-bottom:12px}a{color:#116657}h2{font-size:1.38em;line-height:1.45;margin:1.6em 0 .7em}h3{font-size:1.13em;margin-top:1.5em}hr{border:0;border-top:1px solid #ddd;margin:30px 0}table{border-collapse:collapse;width:100%;text-align:left;font-size:.96em}td,th{border-bottom:1px solid #ddd;padding:8px;min-width:5em}td:first-child,th:first-child{min-width:2.5em}th{white-space:nowrap}.tbl,pre,figure{overflow:auto}code,pre{background:#f5f6f7;border-radius:6px}code{padding:2px 4px}pre{padding:15px;font-size:14px;line-height:1.6}pre code{padding:0}button{float:right;background:white;border:1px solid #ddd;border-radius:6px;padding:4px 9px;cursor:pointer}figure{margin:0}svg{width:100%;max-width:540px;min-width:330px;display:block;margin:auto}li{margin:4px 0}.eq{text-align:center;font:1.2em/2 Georgia,serif}.eq span{display:inline-block;margin:0 .4em}sup a{display:inline-block;background:#edf2f3;color:#395869;text-decoration:none;border-radius:10px;font-size:12px;padding:0 7px;margin-left:4px} @media print{nav,button{display:none}pre{white-space:pre-wrap}h2,h3{break-after:avoid}tr,figure,pre,.eq{break-inside:avoid}body{padding:0;font-size:11pt}svg{min-width:0}}
+</style></head><body>
+<nav><a href="../../../../index.html" target="_top">返回首页</a>　/　高级数据库　/　事务与并发控制</nav>
+<main>
+<p>先明确两个结论：</p>
+<ol><li><strong>可串行化仅靠事务开始时的快照无法实现</strong>，还需要额外的并发控制机制。</li><li><strong>可串行化调度不一定是可恢复调度，可恢复调度也不一定是可串行化调度。</strong></li></ol>
+<h2>一、RC、RR、Serializable 分别如何实现？</h2>
+<p>以 MVCC 数据库的一种典型实现为例。</p>
+<div tabindex="0" class="tbl"><table><tr><th>隔离级别</th><th>快照机制</th><th>额外约束</th></tr><tr><td>RC（读已提交）</td><td>每条语句获取新快照</td><td>避免脏读</td></tr><tr><td>RR（可重复读）</td><td>事务使用固定快照</td><td>保证重复读取的一致性</td></tr><tr><td>Serializable（可串行化）</td><td>可以使用固定快照</td><td>额外控制事务之间的读写冲突，保证结果等价于某种串行执行</td></tr></table></div>
+<h3>为什么 RR 的固定快照还不够？</h3>
+<p>假设医院有两个医生，规定至少一人值班。</p>
+<p>初始状态：</p>
+<div tabindex="0" class="tbl"><table><tr><th>医生</th><th>是否值班</th></tr><tr><td>A</td><td>1</td></tr><tr><td>B</td><td>1</td></tr></table></div>
+<p>两个事务同时申请下班。</p>
+<div tabindex="0" class="tbl"><table><tr><th>时刻</th><th>T1</th><th>T2</th></tr><tr><td>1</td><td>BEGIN，获取快照</td><td></td></tr><tr><td>2</td><td></td><td>BEGIN，获取快照</td></tr><tr><td>3</td><td>读取 A=1，B=1</td><td></td></tr><tr><td>4</td><td></td><td>读取 A=1，B=1</td></tr><tr><td>5</td><td>发现 B 值班，将 A 改为0</td><td></td></tr><tr><td>6</td><td></td><td>发现 A 值班，将 B 改为0</td></tr><tr><td>7</td><td>COMMIT</td><td></td></tr><tr><td>8</td><td></td><td>COMMIT</td></tr></table></div>
+<p>最终 A=0，B=0，违反了至少一人值班的约束。</p>
+<p>为什么固定快照没有阻止它？</p>
+<ul><li>两个事务读取的都是合法的历史版本。</li><li>两个事务修改的是不同记录。</li><li>没有直接的写写冲突。</li></ul>
+<p>这种现象称为<strong>写偏差（Write Skew）</strong>。</p>
+<p>如果串行执行，无论谁先执行，后执行的事务都会发现只剩一人值班，因此不可能出现两人都下班的结果。</p>
+<h2>二、Serializable 如何解决？</h2>
+<p>常见的实现方式有两种。</p>
+<h3>方式一：两阶段封锁（2PL）</h3>
+<p>采用严格的读写封锁，例如 SS2PL，读锁和写锁均持有到事务结束。</p>
+<div tabindex="0" class="tbl"><table><tr><th>时刻</th><th>T1</th><th>T2</th></tr><tr><td>1</td><td>读取 A、B，申请 S 锁</td><td></td></tr><tr><td>2</td><td></td><td>读取 A、B，申请 S 锁</td></tr><tr><td>3</td><td>修改 A，申请 X 锁，被 T2 的 S 锁阻挡</td><td></td></tr><tr><td>4</td><td></td><td>修改 B，申请 X 锁，被 T1 的 S 锁阻挡</td></tr></table></div>
+<p>此时形成死锁，数据库可以选择回滚其中一个事务。</p>
+<p>对于范围查询，还需要通过范围锁、谓词锁等机制防止幻读。</p>
+<h3>方式二：可串行化快照隔离（SSI）</h3>
+<p>继续使用 MVCC 的事务快照，同时追踪事务之间的读写依赖。</p>
+<p>上述例子中：</p>
+<figure tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="T1 与 T2 的双向读写依赖" viewBox="0 0 500 158"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#43556a"/></marker></defs>
+<g fill="#e9f2fc" stroke="#85a3c6"><rect x="8" y="51" width="85" height="56" rx="9"/><rect x="407" y="51" width="85" height="56" rx="9"/></g><g fill="none" stroke="#43556a" stroke-width="1.7" marker-end="url(#arr)"><path d="M93 67 Q250 5 407 67"/><path d="M407 91 Q250 153 93 91"/></g><g text-anchor="middle" font-size="17" fill="#243344"><text x="50" y="85">T1</text><text x="450" y="85">T2</text><text x="250" y="24">T1 读取 B，T2 修改 B</text><text x="250" y="148">T2 读取 A，T1 修改 A</text></g></svg></figure>
+<p>形成了循环依赖，无法找到等价的串行顺序。</p>
+<p>SSI 会检测可能导致可串行化异常的危险依赖结构，必要时中止某个事务。</p>
+<p>PostgreSQL 的 Serializable 就采用这种思路。<sup><a href="https://www.postgresql.org/docs/current/transaction-iso.html#XACT-SERIALIZABLE" target="_blank" rel="noopener noreferrer">PostgreSQL</a></sup></p>
+<hr>
+<h2>三、你们的 HuaDB 是怎么实现 Serializable 的？</h2>
+<p><strong>核对真实源码后，我发现当前 <code>course-final</code> 分支虽然提供了 Serializable 隔离级别的设置，但没有实现完整的可串行化保证。</strong></p>
+<h3>1. 快照获取</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/seqscan_executor.cpp#L19" target="_blank" rel="noopener noreferrer">seqscan_executor.cpp</a></p>
+<pre><button>复制</button><code>if (context_.GetIsolationLevel()
+        == IsolationLevel::READ_COMMITTED) {
+
+    active_xids_ = context_
+        .GetTransactionManager()
+        .GetActiveTransactions();
+
+} else {
+
+    active_xids_ = context_
+        .GetTransactionManager()
+        .GetSnapshot(context_.GetXid());
+}</code></pre>
+<p>可以看出，RR 和 Serializable 走的是同一个分支。</p>
+<p>另外，严格来说，当前 HuaDB 的 RC 是在每次扫描执行器 <code>Init()</code> 时重新获取活跃事务集合。</p>
+<h3>2. 版本可见性判断</h3>
+<p><a href="https://github.com/q3483109023/huadb/blob/course-final/src/table/table_scan.cpp#L44" target="_blank" rel="noopener noreferrer">table_scan.cpp</a></p>
+<pre><button>复制</button><code>insert_visible =
+    isolation_level == IsolationLevel::READ_COMMITTED
+    || xmin &lt; xid;</code></pre>
+<p>这里同样没有对 RR 和 Serializable 进行单独区分。</p>
+<h3>3. 加锁机制</h3>
+<p>当前仓库中：</p>
+<div tabindex="0" class="tbl"><table><tr><th>操作</th><th>实际加锁行为</th></tr><tr><td>普通 SELECT</td><td>表级 IS 锁</td></tr><tr><td>SELECT FOR SHARE</td><td>表级 IS 锁、行级 S 锁</td></tr><tr><td>SELECT FOR UPDATE</td><td>表级 IX 锁、行级 X 锁</td></tr><tr><td>UPDATE</td><td>表级 IX 锁、行级 X 锁</td></tr><tr><td>DELETE</td><td>表级 IX 锁、行级 X 锁</td></tr></table></div>
+<p>普通 SELECT 并不会因为设置了 Serializable 就自动对读取的记录申请行级 S 锁。</p>
+<p>仓库中的 <a href="https://github.com/q3483109023/huadb/blob/course-final/test/lab3/60-mv2pl.test" target="_blank" rel="noopener noreferrer">60-mv2pl.test</a> 主要通过显式的 <code>FOR SHARE</code> 和 <code>FOR UPDATE</code> 验证锁冲突行为。</p>
+<p>因此，目前的实现支持事务快照、显式读写锁以及事务结束时释放锁，但不能仅凭这些测试通过，就声称实现了完整的可串行化隔离。</p>
+<hr>
+<h2>四、为什么可串行化不一定可恢复？</h2>
+<p>这两个概念关注的问题不同。</p>
+<div tabindex="0" class="tbl"><table><tr><th>性质</th><th>关注的问题</th></tr><tr><td>可串行化（Serializable）</td><td>并发执行是否等价于某种串行执行？</td></tr><tr><td>可恢复（Recoverable）</td><td>如果一个事务回滚，是否会导致已经提交的其他事务失去正确性？</td></tr></table></div>
+<p>考虑以下调度：</p>
+<div tabindex="0" class="tbl"><table><tr><th>时刻</th><th>T1</th><th>T2</th></tr><tr><td>1</td><td>W(A)</td><td></td></tr><tr><td>2</td><td></td><td>R(A)，读取T1写入的值</td></tr><tr><td>3</td><td></td><td>COMMIT</td></tr><tr><td>4</td><td>COMMIT</td><td></td></tr></table></div>
+<h3>判断是否可串行化</h3>
+<p>只有一个冲突依赖：</p>
+<div class="eq"><i>T</i><sub>1</sub> → <i>T</i><sub>2</sub></div>
+<p>优先图无环，等价于先执行 T1，再执行 T2。</p>
+<p>所以是<strong>冲突可串行化调度</strong>。</p>
+<h3>判断是否可恢复</h3>
+<p>T2 读取了 T1 写入的数据，却先于 T1 提交。</p>
+<p>假如 T1 在第4步发生故障并回滚，那么 T2 已经提交，其使用的数据却失效了。</p>
+<p>所以是<strong>不可恢复调度</strong>。<sup><a href="https://web.stanford.edu/class/cs245/exams/final_win21_sol.pdf#page=6" target="_blank" rel="noopener noreferrer">Stanford</a><a href="https://cs.iit.edu/~glavic/cs425/16summer/slides/ch09-transactions.pdf#page=27" target="_blank" rel="noopener noreferrer">IIT</a></sup></p>
+<p>只需要交换提交顺序：</p>
+<div class="eq"><i>W</i><sub>1</sub>(A) → <i>R</i><sub>2</sub>(A) → <i>C</i><sub>1</sub> → <i>C</i><sub>2</sub></div>
+<p>就同时满足可串行化和可恢复，但仍然存在脏读和级联回滚的可能。</p>
+<h2>五、几个容易混淆的性质</h2>
+<div tabindex="0" class="tbl"><table><tr><th>性质</th><th>判断条件</th></tr><tr><td>冲突可串行化</td><td>优先图无环</td></tr><tr><td>可恢复</td><td>读取其他事务写入的数据后，必须等对方提交才能提交</td></tr><tr><td>避免级联回滚</td><td>只能读取其他事务已经提交的数据</td></tr><tr><td>严格调度</td><td>其他事务写入的数据在其结束前，不能被读取或覆盖</td></tr></table></div>
+<p>后三者之间存在包含关系：</p>
+<div class="eq">严格调度 ⇒ 避免级联回滚 ⇒ 可恢复调度</div>
+<p>可串行化是另外一个维度。</p>
+<p><strong>可串行化解决并发执行的逻辑正确性，可恢复性解决事务提交与回滚之间的依赖安全性。</strong> 这里的可恢复性是调度理论中的概念，也要与 WAL、ARIES 所处理的数据库崩溃恢复区分开来。</p>
+</main>
+<script>for(const b of document.querySelectorAll('button'))b.onclick=async()=>{const c=b.nextElementSibling;try{await navigator.clipboard.writeText(c.textContent);b.textContent='已复制'}catch{const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='已选中'}setTimeout(()=>b.textContent='复制',1600)}</script></body></html>
