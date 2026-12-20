@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB Indexed NLJ：临时索引构建与逐条匹配</title><style>
+body{max-width:760px;margin:auto;padding:22px 5vw 60px;color:#202123;font:16px/1.8 system-ui,sans-serif}nav{font-size:14px;padding-bottom:12px;border-bottom:1px solid #ddd}a{color:#116657}h2{font-size:1.38em;margin:1.5em 0 .6em}h3{font-size:1.13em}table{border-collapse:collapse;width:100%;text-align:left;font-size:.96em}td,th{border-bottom:1px solid #ddd;padding:8px;white-space:nowrap}.scroll,pre{overflow:auto}code,pre{background:#f5f6f7;border-radius:6px}code{padding:2px 4px}pre{padding:14px;font-size:14px;line-height:1.6}pre code{padding:0}button{float:right;background:white;border:1px solid #ddd;border-radius:6px;padding:4px 9px;cursor:pointer}svg{display:block;width:100%;min-width:510px}li{margin:4px 0}figure{margin:0;overflow:auto} @media print{nav,button{display:none}td,th,pre{white-space:normal;font-size:10pt}pre{white-space:pre-wrap}h2,h3{break-after:avoid}table,figure,pre{break-inside:avoid}body{padding:0;font-size:11pt}}
+</style></head><body>
+<nav><a href="../../../../index.html" target="_top">返回首页</a>　/　高级数据库　/　查询处理与优化</nav>
+<main>
+<p>对。<strong>Indexed NLJ 就是固定一条外表记录，利用索引直接查找内表中所有满足连接条件的记录。</strong></p>
+<p>与 Basic NLJ 的区别在于，它不需要为每条外表记录完整扫描一次内表。</p>
+<p>不过，你们的 HuaDB 没有使用持久化索引，因此需要先构建临时索引。</p>
+<h2>一、Init() 阶段：构建内表索引</h2>
+<p>假设执行：</p>
+<pre><button type="button">复制</button><code>SELECT A.tag, B.tag
+FROM A JOIN B ON A.k = B.k;</code></pre>
+<p>两张表的数据如下。</p>
+<div class="scroll" tabindex="0"><table><tr><th>外表记录</th><th>k</th><th>tag</th><th>内表记录</th><th>k</th><th>tag</th></tr><tr><td>r1</td><td>2</td><td>10</td><td>s1</td><td>1</td><td>20</td></tr><tr><td>r2</td><td>3</td><td>11</td><td>s2</td><td>2</td><td>21</td></tr><tr><td>r3</td><td>2</td><td>12</td><td>s3</td><td>2</td><td>22</td></tr><tr><td>r4</td><td>0</td><td>13</td><td>s4</td><td>3</td><td>23</td></tr></table></div>
+<p><code>Init()</code> 会完整扫描一次内表，构建两个数据结构。</p>
+<figure tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 302" role="img" aria-label="索引的四个偏移量分别指向临时文件中的四条记录，键 2 对应 p1 和 p2"><defs><marker id="tip" orient="auto" refX="9" refY="5" viewBox="0 0 10 10" markerWidth="7" markerHeight="7"><path d="M0 0L10 5L0 10Z" fill="#465569"/></marker></defs><g text-anchor="middle" fill="#213343" font-size="16">
+<rect x="2" y="2" width="290" height="298" fill="#f8fafc" stroke="#b5c6d8" rx="8"/><rect x="388" y="2" width="290" height="298" fill="#f8fafc" stroke="#b5c6d8" rx="8"/>
+<text x="147" y="33">内存中的 index_（multimap）</text><text x="533" y="33">临时文件 file_</text>
+<g transform="translate(0 50)"><g fill="#e6effa" stroke="#8caac9"><rect x="40" width="214" height="44" rx="6"/><rect x="426" width="214" height="44" rx="6"/></g><text x="147" y="28">键 1 → p0</text><path d="M254 22H425" stroke="#465569" stroke-width="1.5" marker-end="url(#tip)"/><text x="533" y="28">p0：s1（1,20）</text></g><g transform="translate(0 111)"><g fill="#d9f0df" stroke="#26834a"><rect x="40" width="214" height="44" rx="6"/><rect x="426" width="214" height="44" rx="6"/></g><text x="147" y="28">键 2 → p1</text><path d="M254 22H425" stroke="#465569" stroke-width="1.5" marker-end="url(#tip)"/><text x="533" y="28">p1：s2（2,21）</text></g><g transform="translate(0 172)"><g fill="#d9f0df" stroke="#26834a"><rect x="40" width="214" height="44" rx="6"/><rect x="426" width="214" height="44" rx="6"/></g><text x="147" y="28">键 2 → p2</text><path d="M254 22H425" stroke="#465569" stroke-width="1.5" marker-end="url(#tip)"/><text x="533" y="28">p2：s3（2,22）</text></g><g transform="translate(0 233)"><g fill="#e6effa" stroke="#8caac9"><rect x="40" width="214" height="44" rx="6"/><rect x="426" width="214" height="44" rx="6"/></g><text x="147" y="28">键 3 → p3</text><path d="M254 22H425" stroke="#465569" stroke-width="1.5" marker-end="url(#tip)"/><text x="533" y="28">p3：s4（3,23）</text></g></g></svg></figure>
+<p>对应<a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/indexed_join_executor.h" target="_blank" rel="noopener">真实源码</a>的核心逻辑：</p>
+<pre><button type="button">复制</button><code>while (auto r = children_[1]-&gt;Next()) {
+
+    // 获取连接键
+    auto k = NormalizeJoinKey(
+        plan_-&gt;right_key_-&gt;Evaluate(r)
+    );
+
+    if (!k) continue;
+
+    // 写入临时文件，并建立索引
+    index_.emplace(
+        std::move(*k),
+        file_-&gt;Append(*r)
+    );
+}</code></pre>
+<p>其中：</p>
+<ul><li><code>index_</code>：保存连接键与文件偏移量的对应关系。</li><li><code>file_</code>：保存完整的内表记录。</li><li><code>Append()</code>：写入记录并返回该记录的起始文件偏移量。</li></ul>
+<p>至此，内表扫描结束。</p>
+<h2>二、Next() 阶段：固定外表记录，查找内表</h2>
+<h3>第一次调用 Next()</h3>
+<p>获取外表记录 r1，其连接键为 2。</p>
+<pre><button type="button">复制</button><code>current_ = children_[0]-&gt;Next();</code></pre>
+<p>然后查找索引：</p>
+<pre><button type="button">复制</button><code>auto range = index_.equal_range(2);
+
+it_ = range.first;
+end_ = range.second;</code></pre>
+<div class="scroll" tabindex="0"><table><tr><th>索引键</th><th>文件偏移量</th><th>迭代器位置</th></tr><tr><td>1</td><td>p0</td><td></td></tr><tr><td><strong>2</strong></td><td><strong>p1</strong></td><td>← <code>it_</code></td></tr><tr><td><strong>2</strong></td><td><strong>p2</strong></td><td></td></tr><tr><td>3</td><td>p3</td><td>← <code>end_</code></td></tr></table></div>
+<p><code>equal_range(2)</code> 返回一个左闭右开的区间 <code>[it_, end_)</code>，包含所有键为 2 的索引项。</p>
+<p>通过 p1 读取 s2，返回：</p>
+<pre><button type="button">复制</button><code>(r1, s2)</code></pre>
+<p>同时 <code>it_</code> 向后移动一位。</p>
+<h3>第二次调用 Next()</h3>
+<p>此时仍然固定 r1。</p>
+<div class="scroll" tabindex="0"><table><tr><th>索引键</th><th>文件偏移量</th><th>迭代器位置</th></tr><tr><td>1</td><td>p0</td><td></td></tr><tr><td><strong>2</strong></td><td><strong>p1</strong></td><td></td></tr><tr><td><strong>2</strong></td><td><strong>p2</strong></td><td>← <code>it_</code></td></tr><tr><td>3</td><td>p3</td><td>← <code>end_</code></td></tr></table></div>
+<p>因为 <code>it_ != end_</code>，说明还有匹配记录。</p>
+<p>直接通过 p2 读取 s3，返回：</p>
+<pre><button type="button">复制</button><code>(r1, s3)</code></pre>
+<p><strong>不需要重新查找索引，也不需要重新读取外表记录。</strong></p>
+<h3>第三次调用 Next()</h3>
+<p>此时 <code>it_ == end_</code>，说明 r1 对应的所有匹配记录都已经返回。</p>
+<p>于是获取新的外表记录 r2，查找键 3 对应的索引项，读取 s4，返回：</p>
+<pre><button type="button">复制</button><code>(r2, s4)</code></pre>
+<h2>三、完整的 Next() 实现逻辑</h2>
+<p>简化源码如下：</p>
+<pre><button type="button">复制</button><code>while (true) {
+
+    // 当前外表记录还有匹配项
+    if (it_ != end_) {
+
+        auto r = file_-&gt;Read((it_++)-&gt;second, columns);
+
+        return JoinRecords(*current_, *r);
+    }
+
+    // 获取新的外表记录
+    current_ = children_[0]-&gt;Next();
+
+    if (!current_)
+        return nullptr;
+
+    // 提取外表连接键
+    auto k = NormalizeJoinKey(
+        plan_-&gt;left_key_-&gt;Evaluate(current_)
+    );
+
+    if (!k) continue;
+
+    // 查找所有匹配的索引项
+    auto range = index_.equal_range(*k);
+
+    it_ = range.first;
+    end_ = range.second;
+}</code></pre>
+<p>如果外表记录的键在索引中不存在，<code>it_ == end_</code>，循环就会继续获取下一条外表记录。</p>
+<h2>四、三个算法放在一起理解</h2>
+<div class="scroll" tabindex="0"><table><tr><th></th><th>Basic NLJ</th><th>Block NLJ</th><th>Indexed NLJ</th></tr><tr><td>固定对象</td><td>一条外表记录</td><td>一批外表记录</td><td>一条外表记录</td></tr><tr><td>查找匹配记录的方式</td><td>完整扫描内表</td><td>完整扫描内表，每条内记录复用多次</td><td>按键查找索引</td></tr><tr><td>内表完整扫描次数</td><td><i>m</i></td><td><i>q</i></td><td>1</td></tr><tr><td>是否需要比较全部记录对</td><td>是</td><td>是</td><td>否</td></tr><tr><td>是否逐条返回结果</td><td>是</td><td>是</td><td>是</td></tr><tr><td>主要状态变量</td><td><code>current_left_</code></td><td><code>block_</code>、<code>right_</code>、<code>index_</code></td><td><code>current_</code>、<code>it_</code>、<code>end_</code></td></tr></table></div>
+<p><strong>Indexed NLJ 和 Basic NLJ 的外层循环逻辑基本一致，改变的是内层循环的查找方式。</strong></p>
+<p>Basic 遍历整个内表寻找匹配记录，Indexed 只遍历索引中与当前外表记录同键的区间。</p>
+</main>
+<script>for(const b of document.querySelectorAll('button'))b.onclick=async()=>{const c=b.nextElementSibling;try{await navigator.clipboard.writeText(c.textContent);b.textContent='已复制'}catch{const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='已选中'}setTimeout(()=>b.textContent='复制',1600)}</script></body></html>

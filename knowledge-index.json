@@ -687,5 +687,20 @@
     "summary": "用四条外表记录和三条内表记录对比两种扫描方式，结合 E1 实验解释分块如何减少扫描开销。",
     "date": "2026-12-20",
     "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-basic-block-nlj-scans.html"
+  },
+  {
+    "id": "2026-12-20-huadb-indexed-nlj",
+    "title": "HuaDB Indexed NLJ：临时索引构建与逐条匹配",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Indexed NLJ",
+      "临时索引",
+      "multimap",
+      "equal_range"
+    ],
+    "summary": "用三次 Next() 调用追踪外表记录、同键索引区间和临时文件偏移量，并比较三种嵌套循环连接。",
+    "date": "2026-12-20",
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-indexed-nlj.html"
   }
 ]
