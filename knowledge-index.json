@@ -749,5 +749,19 @@
     "summary": "说明何时收集右侧同键组、何时复用缓存，以及唯一键匹配与同键组笛卡尔积的关系。",
     "date": "2026-12-20",
     "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-merge-join-key-groups.html"
+  },
+  {
+    "id": "2026-12-20-huadb-hash-join-match-pos",
+    "title": "HuaDB Hash Join 的哈希表构建与 match_pos_ 逐条匹配",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Hash Join",
+      "match_pos_",
+      "Block NLJ"
+    ],
+    "summary": "追踪右表哈希表构建和三次 Next() 调用，比较五种连接算法如何保存执行进度。",
+    "date": "2026-12-20",
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-hash-join-match-pos.html"
   }
 ]

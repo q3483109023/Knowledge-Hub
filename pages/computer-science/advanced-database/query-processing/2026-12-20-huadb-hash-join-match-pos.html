@@ -1,0 +1,237 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB Hash Join 的哈希表构建与 match_pos_ 逐条匹配</title><style>body{max-width:800px;margin:auto;padding:22px 5vw 60px;color:#202123;font:16px/1.8 system-ui,sans-serif}nav{font-size:14px;border-bottom:1px solid #ddd;padding-bottom:12px}a{color:#116657}h2{font-size:1.38em;margin-top:1.6em}h3{font-size:1.15em}table{border-collapse:collapse;width:100%;text-align:left;font-size:.96em}td,th{border-bottom:1px solid #ddd;padding:8px;white-space:nowrap}div,pre{overflow:auto}th,code,pre{background:#f5f6f7}code,pre{padding:2px 4px;border-radius:6px}pre{padding:14px;line-height:1.55}pre code{padding:0}@media print{nav{display:none}div,pre{overflow:visible}pre,td,th{white-space:pre-wrap;overflow-wrap:anywhere}pre,table{break-inside:avoid}}</style></head><body><nav><a href="../../../../index.html">Knowledge Hub</a> / 高级数据库 / 查询处理与优化</nav><main><p>是的，你们 HuaDB 的 Hash Join 在 <code>Init()</code> 中扫描整个右表并构建哈希表，在 <code>Next()</code> 中逐条读取左表进行探测。</p>
+<h2 id="一buckets_-和-block-的-block_-类似吗">一、<code>buckets_</code> 和 Block 的 <code>block_</code> 类似吗？</h2>
+<p>有相似之处，它们都在内存中保存记录的智能指针，但组织方式不同。</p>
+<h3 id="block-nlj">Block NLJ</h3>
+<pre class="cpp"><code>std::vector&lt;std::shared_ptr&lt;Record&gt;&gt; block_;</code></pre>
+<p>保存当前批次的外表记录：</p>
+<pre class="cpp"><code>block_ = [r1, r2, r3, r4];</code></pre>
+<h3 id="hash-join">Hash Join</h3>
+<pre class="cpp"><code>using Bucket = std::vector&lt;std::shared_ptr&lt;Record&gt;&gt;;
+
+std::unordered_map&lt;Key, Bucket, CountHash, CountEqual&gt; buckets_;</code></pre>
+<p>按照连接键对右表记录进行分组：</p>
+<pre class="cpp"><code>buckets_ = {
+    1: [s1],
+    2: [s2, s3],
+    3: [s4]
+};</code></pre>
+<p><strong>准确地说，<code>buckets_</code> 中每一个键对应的 <code>Bucket</code>，与 <code>block_</code> 的数据结构相同。</strong></p>
+<div tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>对比项</th>
+<th>Block NLJ</th>
+<th>Hash Join</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>容器</td>
+<td>vector</td>
+<td>unordered_map + vector</td>
+</tr>
+<tr class="even">
+<td>缓存对象</td>
+<td>外表</td>
+<td>内表</td>
+</tr>
+<tr class="odd">
+<td>缓存范围</td>
+<td>当前批次</td>
+<td>全部有效键记录</td>
+</tr>
+<tr class="even">
+<td>组织方式</td>
+<td>按页装填</td>
+<td>按连接键分组</td>
+</tr>
+<tr class="odd">
+<td>查找方式</td>
+<td>遍历整个批次</td>
+<td>哈希查找对应组</td>
+</tr>
+<tr class="even">
+<td>装填时机</td>
+<td>Next() 中的 LoadBlock()</td>
+<td>Init()</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="二init-如何构建哈希表">二、Init() 如何构建哈希表？</h2>
+<p>仓库核心代码：</p>
+<pre class="cpp"><code>while (auto record = children_[1]-&gt;Next()) {
+    auto key = MakeKey(plan_-&gt;right_key_-&gt;Evaluate(record));
+
+    if (key) {
+        buckets_[*key].push_back(std::move(record));
+    }
+}</code></pre>
+<p>假设右表如下：</p>
+<div tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>记录</th>
+<th style="text-align: right;">连接键</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>s₁</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td>s₂</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="odd">
+<td>s₃</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td>s₄</td>
+<td style="text-align: right;">3</td>
+</tr>
+</tbody>
+</table></div>
+<p>构建过程：</p>
+<div tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>读取记录</th>
+<th>执行操作</th>
+<th>哈希表状态</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>s₁</td>
+<td>buckets_[1].push_back(s1)</td>
+<td>1 → [s₁]</td>
+</tr>
+<tr class="even">
+<td>s₂</td>
+<td>buckets_[2].push_back(s2)</td>
+<td>1 → [s₁]，2 → [s₂]</td>
+</tr>
+<tr class="odd">
+<td>s₃</td>
+<td>buckets_[2].push_back(s3)</td>
+<td>1 → [s₁]，2 → [s₂,s₃]</td>
+</tr>
+<tr class="even">
+<td>s₄</td>
+<td>buckets_[3].push_back(s4)</td>
+<td>1 → [s₁]，2 → [s₂,s₃]，3 → [s₄]</td>
+</tr>
+</tbody>
+</table></div>
+<p>完成构建后，才开始通过 <code>Next()</code> 读取左表。</p>
+<h2 id="三match_pos_-是什么作用">三、<code>match_pos_</code> 是什么作用？</h2>
+<p><strong>记录当前同键组已经匹配到哪个位置，保证下一次调用 <code>Next()</code> 时能够继续上一次的匹配。</strong></p>
+<p>先认识三个成员变量：</p>
+<pre class="cpp"><code>std::shared_ptr&lt;Record&gt; current_left_;
+const Bucket *matches_ = nullptr;
+size_t match_pos_ = 0;</code></pre>
+<div tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>变量</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>current_left_</code></td>
+<td>当前正在处理的左记录</td>
+</tr>
+<tr class="even">
+<td><code>matches_</code></td>
+<td>指向哈希表中匹配的右侧同键组</td>
+</tr>
+<tr class="odd">
+<td><code>match_pos_</code></td>
+<td>下一条需要返回的右记录在组内的下标</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第一次调用-next">第一次调用 Next()</h3>
+<p>假设读取左记录 r₁，连接键为2。</p>
+<pre class="cpp"><code>const auto it = buckets_.find(*key);
+
+if (it != buckets_.end())
+    matches_ = &amp;it-&gt;second;</code></pre>
+<p>此时：</p>
+<pre class="cpp"><code>current_left_ = r1;
+matches_ = &amp;buckets_[2];  // 指向 [s2, s3]
+match_pos_ = 0;</code></pre>
+<p>执行：</p>
+<pre class="cpp"><code>return JoinRecords(
+    *current_left_,
+    *(*matches_)[match_pos_++]
+);</code></pre>
+<p>返回 <code>(r₁, s₂)</code>，同时 <code>match_pos_</code> 变成1。</p>
+<h3 id="第二次调用-next">第二次调用 Next()</h3>
+<p>直接判断：</p>
+<pre class="cpp"><code>if (matches_ &amp;&amp; match_pos_ &lt; matches_-&gt;size())</code></pre>
+<p>因为 <code>1 &lt; 2</code>，说明还有记录没有匹配完。</p>
+<p>直接返回 <code>(r₁, s₃)</code>，同时 <code>match_pos_</code> 变成2。</p>
+<p><strong>不需要重新读取左记录，也不需要重新查哈希表。</strong></p>
+<h3 id="第三次调用-next">第三次调用 Next()</h3>
+<p>此时：</p>
+<pre class="cpp"><code>match_pos_ = 2;
+matches_-&gt;size() = 2;</code></pre>
+<p>因为 <code>2 &lt; 2</code> 不成立，说明当前组已经遍历完。</p>
+<p>执行：</p>
+<pre class="cpp"><code>matches_ = nullptr;
+match_pos_ = 0;
+current_left_ = children_[0]-&gt;Next();</code></pre>
+<p>获取下一条左记录，重新查找哈希表。</p>
+<p>注意，<code>matches_ = nullptr</code> 只是取消指向，哈希表中的记录仍然保留。</p>
+<h2 id="四和前面几种算法联系起来理解">四、和前面几种算法联系起来理解</h2>
+<p>其实这些变量承担着非常相似的作用。</p>
+<div tabindex="0"><table>
+<thead>
+<tr class="header">
+<th>算法</th>
+<th>当前固定的记录</th>
+<th>被遍历的对象</th>
+<th>记录遍历位置</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Basic</td>
+<td><code>current_left_</code></td>
+<td>整个右表</td>
+<td>右侧扫描器的 <code>rid_</code></td>
+</tr>
+<tr class="even">
+<td>Block</td>
+<td><code>right_</code></td>
+<td><code>block_</code></td>
+<td><code>index_</code></td>
+</tr>
+<tr class="odd">
+<td>Indexed</td>
+<td><code>current_</code></td>
+<td>同键索引区间</td>
+<td><code>it_</code></td>
+</tr>
+<tr class="even">
+<td>Merge</td>
+<td><code>left_</code></td>
+<td><code>group_</code></td>
+<td><code>match_pos_</code></td>
+</tr>
+<tr class="odd">
+<td>Hash</td>
+<td><code>current_left_</code></td>
+<td><code>matches_</code> 指向的同键组</td>
+<td><code>match_pos_</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>这些位置变量存在的共同原因是火山模型每次 <code>Next()</code> 只返回一条结果，需要保存执行进度，供下一次调用继续执行。</strong></p>
+<p>源码：<a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/hash_join_executor.cpp">hash_join_executor.cpp</a>｜<a href="https://github.com/q3483109023/huadb/blob/course-final/src/executors/hash_join_executor.h">hash_join_executor.h</a></p>
+
+</main></body></html>
