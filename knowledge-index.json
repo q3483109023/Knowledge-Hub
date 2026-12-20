@@ -718,5 +718,22 @@
     "summary": "用医生值班案例解释写偏差，对照 HuaDB 的快照和锁实现，再用提交顺序说明可串行化与可恢复性的区别。",
     "date": "2026-12-20",
     "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-20-huadb-serializability-recoverability.html"
+  },
+  {
+    "id": "2026-12-20-ss2pl-schedule-properties",
+    "path": "pages/computer-science/advanced-database/transaction-concurrency/2026-12-20-ss2pl-schedule-properties.html",
+    "title": "SS2PL 如何保证可串行化、可恢复、避免级联回滚和严格调度？",
+    "category": "高级数据库",
+    "tags": [
+      "SS2PL",
+      "S2PL",
+      "2PL",
+      "可串行化",
+      "可恢复调度",
+      "严格调度",
+      "级联回滚"
+    ],
+    "summary": "比较三种两阶段封锁协议的解锁时机，用事务调度说明严格性、可恢复性和串行顺序与提交顺序的关系。",
+    "date": "2026-12-20"
   }
 ]

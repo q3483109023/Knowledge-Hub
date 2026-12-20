@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SS2PL 如何保证可串行化、可恢复、避免级联回滚和严格调度？</title>
+<style>
+body{max-width:760px;margin:auto;padding:24px 5vw 64px;font:16px/1.8 system-ui,sans-serif;color:#202123}nav{font-size:14px;border-bottom:1px solid #ddd;padding-bottom:12px}a{color:#116657}h2{font-size:1.38em;line-height:1.45;margin:1.6em 0 .7em}h3{font-size:1.13em;margin-top:1.5em}hr{border:0;border-top:1px solid #ddd;margin:30px 0}table{border-collapse:collapse;width:100%;text-align:left;font-size:.96em}td,th{border-bottom:1px solid #ddd;padding:8px;min-width:5em}td:first-child,th:first-child{min-width:2.5em}th{white-space:nowrap}.tbl,pre,figure{overflow:auto}code,pre{background:#f5f6f7;border-radius:6px}code{padding:2px 4px}pre{padding:15px;font-size:14px;line-height:1.6}pre code{padding:0}button{float:right;background:white;border:1px solid #ddd;border-radius:6px;padding:4px 9px;cursor:pointer}figure{margin:0}svg{width:100%;max-width:540px;min-width:330px;display:block;margin:auto}li{margin:4px 0}.eq{text-align:center;font:1.2em/2 Georgia,serif}.eq span{display:inline-block;margin:0 .4em}sup a{display:inline-block;background:#edf2f3;color:#395869;text-decoration:none;border-radius:10px;font-size:12px;padding:0 7px;margin-left:4px} @media print{nav,button{display:none}pre{white-space:pre-wrap}h2,h3{break-after:avoid}tr,figure,pre,.eq{break-inside:avoid}body{padding:0;font-size:11pt}svg{min-width:0}}
+.eq{border:1px solid #303840;width:fit-content;margin:1em auto;padding:4px 10px;font-size:clamp(13px,3vw,18px)}table.comp td:not(:first-child),table.comp th:not(:first-child){text-align:center;min-width:3.5em}table.comp td:first-child{min-width:8em}svg{min-width:360px}</style></head><body>
+<nav><a href="../../../../index.html" target="_top">返回首页</a>　/　高级数据库　/　事务与并发控制</nav>
+<main>
+<p><strong>是的，SS2PL（强严格两阶段封锁协议）已经同时保证了可串行化、可恢复、避免级联回滚和严格调度，不需要再分别实现四套机制。</strong> <sup><a href="https://15445.courses.cs.cmu.edu/spring2026/slides/18-twophaselocking.pdf#page=34" target="_blank" rel="noopener noreferrer">CMU</a></sup></p>
+<p>首先要区分两个概念：</p>
+<ul><li><strong>封锁协议</strong>是实现并发控制的方法。</li><li><strong>调度性质</strong>是评价并发执行结果是否满足要求的标准。</li></ul>
+<h2>一、SS2PL 如何同时保证这四种性质？</h2>
+<p>SS2PL 有三个核心要求：</p>
+<ol><li>读取数据之前申请共享锁（S）。</li><li>修改数据之前申请排他锁（X）。</li><li>所有锁都持有到事务提交或回滚结束。</li></ol>
+<p>假设 T1 修改了数据 A，但尚未提交。</p>
+<div tabindex="0" class="tbl"><table><tr><th>时刻</th><th>T1</th><th>T2</th></tr><tr><td>1</td><td>申请 X(A)</td><td></td></tr><tr><td>2</td><td>W(A)</td><td></td></tr><tr><td>3</td><td></td><td>申请 S(A)，被阻塞</td></tr><tr><td>4</td><td></td><td>申请 X(A) 也会被阻塞</td></tr><tr><td>5</td><td>COMMIT 或 ROLLBACK</td><td></td></tr><tr><td>6</td><td>释放 X(A)</td><td></td></tr><tr><td>7</td><td></td><td>可以获得相应的锁并继续执行</td></tr></table></div>
+<p>第3、4步分别表示两种可能的请求。</p>
+<h3>① 为什么可串行化？</h3>
+<p>SS2PL 遵守两阶段封锁协议，因此能够保证冲突可串行化。</p>
+<h3>② 为什么是严格调度？</h3>
+<p>T1 修改 A 后一直持有 X 锁，其他事务既不能读取 A，也不能覆盖 A。</p>
+<p>满足严格调度的定义。</p>
+<h3>③ 为什么能够避免级联回滚？</h3>
+<p>T2 无法读取 T1 尚未提交的修改。</p>
+<p>即使 T1 回滚，T2 也不会因为读取了 T1 的错误数据而被迫跟着回滚。</p>
+<h3>④ 为什么可恢复？</h3>
+<p>T2 只有在 T1 提交后，才能读取 T1 写入并保留下来的数据，因此自然满足提交顺序要求。</p>
+<h2>二、这些性质之间的关系</h2>
+<figure tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 370" role="img" aria-label="SS2PL 通过两阶段封锁保证冲突可串行化，持锁到事务结束保证严格调度、避免级联回滚和可恢复调度"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#485970"/></marker></defs>
+<g stroke="#485970" stroke-width="1.5" fill="none"><path d="M255 46V62H121V82" marker-end="url(#arrow)"/><path d="M255 46V62H389V82" marker-end="url(#arrow)"/><path d="M121 124V162" marker-end="url(#arrow)"/><path d="M389 124V162" marker-end="url(#arrow)"/><path d="M389 204V242" marker-end="url(#arrow)"/><path d="M389 284V322" marker-end="url(#arrow)"/></g>
+<rect x="193" y="4" width="124" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="255" y="31" fill="#243344" font-size="17" text-anchor="middle">SS2PL</text><rect x="23" y="82" width="196" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="121" y="109" fill="#243344" font-size="17" text-anchor="middle">遵守两阶段封锁</text><rect x="274" y="82" width="230" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="389" y="109" fill="#243344" font-size="17" text-anchor="middle">所有锁持有到事务结束</text><rect x="39" y="162" width="164" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="121" y="189" fill="#243344" font-size="17" text-anchor="middle">冲突可串行化</text><rect x="317" y="162" width="144" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="389" y="189" fill="#243344" font-size="17" text-anchor="middle">严格调度</text><rect x="307" y="242" width="164" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="389" y="269" fill="#243344" font-size="17" text-anchor="middle">避免级联回滚</text><rect x="317" y="322" width="144" height="42" rx="8" fill="#e9f2fc" stroke="#85a3c6"/><text x="389" y="349" fill="#243344" font-size="17" text-anchor="middle">可恢复调度</text></svg></figure>
+<p>其中：</p>
+<div class="eq">严格调度 ⇒ 避免级联回滚 ⇒ 可恢复调度</div>
+<p>所以只要保证严格调度，后面两个性质就自动满足了。</p>
+<h2>三、2PL、S2PL、SS2PL 分别能保证什么？</h2>
+<p>按照经典封锁协议的定义：</p>
+<div tabindex="0" class="tbl"><table class="comp"><tr><th>调度性质</th><th>2PL</th><th>S2PL</th><th>SS2PL</th></tr><tr><td>冲突可串行化</td><td>✓</td><td>✓</td><td>✓</td></tr><tr><td>可恢复</td><td>不保证</td><td>✓</td><td>✓</td></tr><tr><td>避免级联回滚</td><td>不保证</td><td>✓</td><td>✓</td></tr><tr><td>严格调度</td><td>不保证</td><td>✓</td><td>✓</td></tr><tr><td>强严格调度（Rigorous）</td><td>不保证</td><td>不保证</td><td>✓</td></tr></table></div>
+<p>三种协议的区别主要在于释放锁的时机。<sup><a href="https://eecs.csuohio.edu/~sschung/cis430/Fundamentals-of-Database-Systems-Pearson-2015-Ramez-Elmasri-Shamkant-B.-Navathe.pdf#page=820" target="_blank" rel="noopener noreferrer">数据库系统基础</a><a href="https://15445.courses.cs.cmu.edu/spring2025/notes/17-twophaselocking.pdf#page=2" target="_blank" rel="noopener noreferrer">CMU</a></sup></p>
+<div tabindex="0" class="tbl"><table><tr><th>协议</th><th>S 锁释放时间</th><th>X 锁释放时间</th></tr><tr><td>2PL</td><td>收缩阶段可释放</td><td>收缩阶段可释放</td></tr><tr><td>S2PL</td><td>收缩阶段可释放</td><td>事务结束</td></tr><tr><td>SS2PL</td><td>事务结束</td><td>事务结束</td></tr></table></div>
+<h2>四、既然 S2PL 已经保证了这四种性质，为什么还需要 SS2PL？</h2>
+<p>因为 S2PL 允许提前释放读锁。</p>
+<p>例如：</p>
+<div tabindex="0" class="tbl"><table><tr><th>时刻</th><th>T1</th><th>T2</th></tr><tr><td>1</td><td>S(A)，R(A)</td><td></td></tr><tr><td>2</td><td>释放 S(A)</td><td></td></tr><tr><td>3</td><td></td><td>X(A)，W(A)</td></tr><tr><td>4</td><td></td><td>COMMIT</td></tr><tr><td>5</td><td>COMMIT</td><td></td></tr></table></div>
+<p>这个调度符合 S2PL，且满足前面四种性质。</p>
+<p>但是它的：</p>
+<ul><li>等价串行顺序为 T1 → T2。</li><li>实际提交顺序为 T2 → T1。</li></ul>
+<p>SS2PL 则要求 T1 的读锁也持有到事务结束，使冲突事务的串行顺序与提交顺序一致，同时简化锁的管理。</p>
+<hr>
+<p><strong>最后注意：上面讨论的是经典单版本封锁模型，且假设所有需要保护的数据和查询范围均被正确加锁。</strong></p>
+<p>对于你们 HuaDB 使用的 MVCC，普通 SELECT 可以通过快照读取历史版本，即使写事务持有 X 锁，也不一定需要阻塞。因此，不能仅凭“所有申请过的锁都在事务结束时释放”，就认为完整实现了 SS2PL。</p>
+<p>另外，SS2PL 保证的可恢复性属于<strong>事务调度层面</strong>，数据库崩溃后的数据恢复仍然需要 WAL、Redo、Undo 等恢复机制。</p>
+</main></body></html>
