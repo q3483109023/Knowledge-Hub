@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HuaDB 归并连接何时收集和复用右侧同键组？</title><style>body{max-width:760px;margin:auto;padding:22px 5vw 60px;color:#202123;font:16px/1.8 system-ui,sans-serif}nav{font-size:14px;border-bottom:1px solid #ddd;padding-bottom:12px}a{color:#116657}table{border-collapse:collapse;width:100%;text-align:left;font-size:.96em}td,th{border-bottom:1px solid #ddd;padding:8px}div{overflow:auto}th{background:#f5f6f7}@media(max-width:520px){td,th{padding:5px;font-size:14px}}@media print{nav{display:none}table{break-inside:avoid}}</style></head><body><nav><a href="../../../../index.html">Knowledge Hub</a> / 高级数据库 / 查询处理与优化</nav><main>
+<p><strong>只有左右连接键相等，并且没有可复用的缓存组时，才需要收集右侧同键组。</strong></p>
+<p>你们的 Sort-Merge Join 有以下几种情况：</p>
+<div tabindex="0"><table><tr><th>比较情况</th><th>执行操作</th><th>是否收集右侧同键组</th></tr><tr><td>左键 &lt; 右键</td><td>左表向后移动</td><td>否</td></tr><tr><td>左键 &gt; 右键</td><td>右表向后移动</td><td>否</td></tr><tr><td>左键 = 右键，首次匹配</td><td>收集右侧所有同键记录</td><td>是</td></tr><tr><td>左键 = 缓存组键</td><td>直接复用缓存组</td><td>否</td></tr></table></div>
+<h3>如果右侧没有重复键呢？</h3>
+<p>假设：</p>
+<div tabindex="0"><table><tr><th>左表</th><th>右表</th></tr><tr><td>1</td><td>1</td></tr><tr><td>2</td><td>2</td></tr><tr><td>3</td><td>3</td></tr></table></div>
+<p>你们的代码仍然会收集右侧同键组，只不过每个组只有一条记录。</p>
+<div tabindex="0"><table><tr><th>左记录</th><th>group_</th><th>输出</th></tr><tr><td>r₁(1)</td><td>[s₁]</td><td>(r₁, s₁)</td></tr><tr><td>r₂(2)</td><td>[s₂]</td><td>(r₂, s₂)</td></tr><tr><td>r₃(3)</td><td>[s₃]</td><td>(r₃, s₃)</td></tr></table></div>
+<p>源码没有针对唯一键单独设计处理逻辑。</p>
+<p><strong>因此，可以把双方连接键均唯一时的一对一匹配，看作同键组大小均为1的笛卡尔积特例。</strong></p>
+<p>整个算法统一适用于：</p>
+<ul><li>一对一：1 × 1</li><li>一对多：1 × n</li><li>多对一：m × 1</li><li>多对多：m × n</li></ul>
+<p>无论哪种情况，都是左侧逐条读取，右侧按同键组缓存。</p>
+</main></body></html>

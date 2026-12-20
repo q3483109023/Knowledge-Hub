@@ -735,5 +735,19 @@
     ],
     "summary": "比较三种两阶段封锁协议的解锁时机，用事务调度说明严格性、可恢复性和串行顺序与提交顺序的关系。",
     "date": "2026-12-20"
+  },
+  {
+    "id": "2026-12-20-huadb-merge-join-key-groups",
+    "title": "HuaDB 归并连接何时收集和复用右侧同键组？",
+    "category": "高级数据库",
+    "tags": [
+      "HuaDB",
+      "Sort-Merge Join",
+      "同键组",
+      "笛卡尔积"
+    ],
+    "summary": "说明何时收集右侧同键组、何时复用缓存，以及唯一键匹配与同键组笛卡尔积的关系。",
+    "date": "2026-12-20",
+    "path": "pages/computer-science/advanced-database/query-processing/2026-12-20-huadb-merge-join-key-groups.html"
   }
 ]
