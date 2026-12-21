@@ -34,5 +34,13 @@
   {
     "path": "pages/thinking-and-argumentation",
     "name": "思维与论证"
+  },
+  {
+    "path": "pages/political-science",
+    "name": "政治学"
+  },
+  {
+    "path": "pages/political-science/public-administration",
+    "name": "公共行政与官僚体系"
   }
 ]
