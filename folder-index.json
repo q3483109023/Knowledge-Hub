@@ -66,5 +66,13 @@
   {
     "path": "pages/biology/human-anatomy/skeletal-system",
     "name": "骨骼系统"
+  },
+  {
+    "path": "pages/social-sciences",
+    "name": "社会科学"
+  },
+  {
+    "path": "pages/social-sciences/organizations-and-institutions",
+    "name": "组织与制度"
   }
 ]
