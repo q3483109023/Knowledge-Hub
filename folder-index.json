@@ -46,5 +46,13 @@
   {
     "path": "pages/political-science/political-systems",
     "name": "政治制度与国家权力"
+  },
+  {
+    "path": "pages/music",
+    "name": "音乐与声音"
+  },
+  {
+    "path": "pages/music/music-english-vocabulary",
+    "name": "音乐英语词汇"
   }
 ]
