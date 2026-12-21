@@ -54,5 +54,17 @@
   {
     "path": "pages/music/music-english-vocabulary",
     "name": "音乐英语词汇"
+  },
+  {
+    "path": "pages/biology",
+    "name": "生物学"
+  },
+  {
+    "path": "pages/biology/human-anatomy",
+    "name": "人体解剖学"
+  },
+  {
+    "path": "pages/biology/human-anatomy/skeletal-system",
+    "name": "骨骼系统"
   }
 ]
