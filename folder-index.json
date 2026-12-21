@@ -42,5 +42,9 @@
   {
     "path": "pages/political-science/public-administration",
     "name": "公共行政与官僚体系"
+  },
+  {
+    "path": "pages/political-science/political-systems",
+    "name": "政治制度与国家权力"
   }
 ]
