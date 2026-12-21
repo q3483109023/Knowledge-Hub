@@ -1,5 +1,24 @@
 [
   {
+    "id": "2026-12-22-english-sentence-hierarchical-structure",
+    "title": "英语句子的层级组织：动词支配、句法依存与语义角色",
+    "category": "英语语法",
+    "tags": [
+      "英语语法",
+      "句子结构",
+      "动词",
+      "论元结构",
+      "句法依存关系",
+      "Dependency",
+      "语义角色",
+      "Semantic Roles",
+      "Hierarchical Structure"
+    ],
+    "summary": "说明动词作为谓词核心如何组织事件参与者，同时区分名词短语内部的修饰关系、句子修饰成分、句法依存关系与语义角色，并用主动句和被动句说明语法位置与语义角色的区别。",
+    "date": "2026-12-22",
+    "path": "pages/english-grammar/2026-12-22-english-sentence-hierarchical-structure.html"
+  },
+  {
     "id": "2026-12-22-english-noun-relations-implicit-verbs",
     "title": "英语名词短语中的隐含动作关系：为什么中文常把动词补出来？",
     "category": "英语语法",
