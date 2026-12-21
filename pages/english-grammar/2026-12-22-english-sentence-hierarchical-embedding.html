@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>英语句子的层级嵌套：主谓宾定状补内部结构</title>
+<style>
+:root{color-scheme:light;--ink:#26313e;--muted:#667383;--line:#dce3ea;--blue:#eaf2fb;--green:#eaf5ef;--amber:#fbf3e5}
+*{box-sizing:border-box}body{margin:0;background:#f5f7f9;color:var(--ink);font:16px/1.85 Georgia,"Noto Serif CJK SC","Songti SC",serif}
+main{max-width:900px;margin:36px auto;padding:42px 54px;background:#fff;border:1px solid var(--line);border-radius:14px}
+h1{font-size:28px;line-height:1.4;margin:0 0 28px;font-weight:700}h2{font-size:21px;margin:30px 0 12px}p{margin:12px 0}ul{padding-left:1.5em}li{margin:5px 0}
+.example{padding:15px 18px;background:#f3f5f7;border-left:3px solid #73869a;border-radius:5px;margin:12px 0;font-family:Georgia,serif}
+.diagram{border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}
+.node{padding:10px 14px;border-radius:8px;text-align:center;margin:8px 0}.blue{background:var(--blue)}.green{background:var(--green)}.amber{background:var(--amber)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.sub{border:1px solid var(--line);border-radius:8px;padding:12px;text-align:center}.muted{color:var(--muted);font-size:14px}
+@media(max-width:650px){main{margin:0;padding:24px 18px;border:0;border-radius:0}.cols{grid-template-columns:1fr}h1{font-size:24px}}
+@media print{body{background:#fff}main{margin:0;border:0;max-width:none;padding:0}}
+</style></head><body><main>
+<h1>就是说主谓宾定状补内部又是一个层级结构对吗？</h1>
+<p>对。更准确地说：<strong>主谓宾定状补本身是句子结构中的语法成分，而这些成分内部还可以继续包含更小的语法成分，形成多层嵌套结构。</strong></p>
+<p>例如：</p>
+<div class="example">The intelligent student read the book that his teacher recommended.</div>
+<p>可以逐层拆解：</p>
+<p><strong>第一层：句子层级</strong></p>
+<ul><li>主语：The intelligent student</li><li>谓语：read the book that his teacher recommended</li></ul>
+<p><strong>第二层：短语层级</strong></p>
+<p>主语内部：</p><ul><li>限定词：The</li><li>定语：intelligent</li><li>中心词：student</li></ul>
+<p>宾语内部：</p><ul><li>限定词：the</li><li>中心词：book</li><li>定语从句：that his teacher recommended</li></ul>
+<p><strong>第三层：从句层级</strong></p>
+<p>定语从句 <code>that his teacher recommended</code> 内部：</p>
+<ul><li>关系代词：that（在从句中作宾语）</li><li>主语：his teacher</li><li>谓语：recommended</li></ul>
+<div class="diagram">
+<div class="node blue"><strong>句子</strong></div>
+<div class="cols">
+<div><div class="node green"><strong>主语</strong></div><div class="sub">The intelligent student<br><span class="muted">限定词 + 定语 + 中心词</span></div></div>
+<div><div class="node amber"><strong>谓语</strong></div><div class="sub">read the book...<br><span class="muted">动词 + 宾语</span></div><div class="sub"><strong>宾语内部</strong><br>the + book + 定语从句</div><div class="sub"><strong>定语从句内部</strong><br>主语 + 谓语 + 宾语（关系代词）</div></div>
+</div></div>
+<p>这里还有一个值得建立的认识：</p>
+<p><strong>句子成分和短语成分不是互相排斥的两套东西，而是不同层级上的结构关系。</strong></p>
+<p>例如，<code>The intelligent student</code> 整体是主句的主语，但它内部又有自己的定语和中心词。</p>
+<p>因此，一个成分可以在更大的结构中充当一个整体，同时内部又包含多个小成分。</p>
+<p>这就是英语句子的<strong>层级嵌套（Hierarchical Embedding）</strong>。它也是长难句能够不断扩展、嵌入多个从句，却仍然保持结构组织的基础。</p>
+</main></body></html>
