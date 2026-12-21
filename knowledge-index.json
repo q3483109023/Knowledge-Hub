@@ -1,5 +1,24 @@
 [
   {
+    "id": "2026-12-22-english-sentence-hierarchical-embedding",
+    "title": "英语句子的层级嵌套：主谓宾定状补内部结构",
+    "category": "英语语法",
+    "tags": [
+      "英语语法",
+      "句子结构",
+      "层级结构",
+      "Hierarchical Structure",
+      "层级嵌套",
+      "Hierarchical Embedding",
+      "主谓宾定状补",
+      "短语结构",
+      "从句"
+    ],
+    "summary": "说明主谓宾等句子成分整体充当更大结构中的语法单位时，其内部仍可包含限定词、修饰语、中心词及从句；以名词短语和定语从句为例展示多层嵌套。",
+    "date": "2026-12-22",
+    "path": "pages/english-grammar/2026-12-22-english-sentence-hierarchical-embedding.html"
+  },
+  {
     "id": "2026-12-22-english-sentence-hierarchical-structure",
     "title": "英语句子的层级组织：动词支配、句法依存与语义角色",
     "category": "英语语法",
