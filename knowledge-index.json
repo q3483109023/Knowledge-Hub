@@ -1,5 +1,22 @@
 [
   {
+    "id": "2026-12-21-pulse-beat-rhythm",
+    "title": "Pulse、Beat、Rhythm 的区别",
+    "category": "音乐与声音",
+    "tags": [
+      "音乐英语",
+      "音乐术语",
+      "Pulse",
+      "Beat",
+      "Rhythm",
+      "节拍",
+      "节奏型"
+    ],
+    "summary": "区分音乐中的脉动、可数拍点与声音节奏型，说明 Pulse 与 Beat 在实际用法中的重叠，并提供英文搭配和交互测验。",
+    "date": "2026-12-21",
+    "path": "pages/music/music-english-vocabulary/2026-12-21-pulse-beat-rhythm.html"
+  },
+  {
     "id": "2026-12-12-github-pages",
     "title": "GitHub、仓库与 GitHub Pages 的关系",
     "category": "计算机科学",
