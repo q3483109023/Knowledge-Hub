@@ -78,5 +78,9 @@
   {
     "path": "pages/english-grammar",
     "name": "英语语法"
+  },
+  {
+    "path": "pages/english-vocabulary",
+    "name": "英语词汇"
   }
 ]
