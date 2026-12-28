@@ -472,6 +472,7 @@ def q_sample(x0, t, noise):
     noise_scale = extract(sqrt_one_minus_alphas_bar, t, x0.shape)
     return signal * x0 + noise_scale * noise</code></pre>
 <p>这里的 <code class="inline-code">gather</code> 是按每个样本对应的 t 取系数；<code class="inline-code">reshape</code> 使系数可以广播到图像张量。q_sample 只实现数学上的前向闭式采样，不含可训练参数，也不需要反向传播穿过整条马尔可夫链。</p>
+<p>课件示例还对输入数据做标准化：<code class="inline-code">x0 = (x0 - train_mean) / train_std</code>。这不会改变扩散推导的形式，但会改变数据的数值尺度，因此训练和生成必须使用同一套均值、标准差；生成完成后再用 <code class="inline-code">x = x * train_std + train_mean</code> 还原到原始数据尺度。</p>
 
 <h3>9.4 完整训练步骤</h3>
 <pre><code>def training_step(model, x0, optimizer):
@@ -512,6 +513,17 @@ def q_sample(x0, t, noise):
 <p>同一张图像在不同时间步的噪声程度不同，正确的处理方式也不同。模型如果只看到 xₜ，不知道它来自低噪声阶段还是接近纯噪声阶段，就难以判断应当保留多少细节、去除多少扰动。因此时间步 t 是条件变量，网络使用：</p>
 <div class="equation major">εθ(xₜ,t)</div>
 <p>课件第 28 页展示了 TimeAppender：将时间步扩展到批次中的每个样本，并与输入向量拼接，再交给 MLP。第 31 页的简单 CNN 示例则把时间信息作为额外通道输入。它们是教学用的简单条件注入方式。</p>
+<pre><code>class TimeAppender(torch.nn.Module):
+    def forward(self, inputs):
+        x, t = inputs
+        if not torch.is_tensor(t):
+            t = x.new_full((x.size(0),), t)
+        t = t.view(
+            (-1,) + (1,) * (x.dim() - 1)
+        ).expand_as(x[:, :1])
+        return torch.cat((x, t), dim=1)</code></pre>
+<p>若 x 的形状是 [B,F]，t 会变成 [B,1]，拼接后得到 [B,F+1]，供 MLP 使用；若 x 是 [B,C,H,W]，t 会扩展成 [B,1,H,W]，相当于一张每个空间位置都填入同一时间值的时间通道，拼接后 CNN 的输入通道数变成 C+1。这正是课件第 31 页 <code class="inline-code">Conv2d(input_channels + 1, ...)</code> 的来源。</p>
+<p>课件第 26 页的教学代码还把时间步归一化后传入网络，例如 <code class="inline-code">t / (T - 1) - 0.5</code>，把整数时间索引映射到约 [-0.5, 0.5]。这属于该示例网络的输入尺度选择；标准 U-Net 实现通常会用正弦时间编码再经 MLP，而不是必须采用这个线性缩放。</p>
 
 <h3>10.2 时间步嵌入</h3>
 <p>真实图像模型通常不会只把整数 t 原样输入网络，而是把 t 转成向量表示，再把这个向量注入多个网络模块。一种常见做法是正弦时间编码：</p>
