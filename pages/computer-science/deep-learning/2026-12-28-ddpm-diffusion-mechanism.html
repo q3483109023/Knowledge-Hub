@@ -15,14 +15,14 @@ h1{font-size:2rem;line-height:1.35;margin:0 0 1.5rem}h2{font-size:1.55rem;margin
 <script defer src="../../../assets/js/katex-config.js"></script>
 </head>
 <body><main>
-<a class="back" href="../../index.html">\\leftarrow 返回知识库首页</a>
+<a class="back" href="../../index.html">\leftarrow 返回知识库首页</a>
 <h1>Diffusion：从模型结构到训练与生成的完整机制</h1>
 <p><strong>模型选择：</strong>DDPM（Denoising Diffusion Probabilistic Models），以图像生成为任务，采用标准 U-Net 噪声预测框架。这里讨论离散时间扩散模型，不加入文本条件、Classifier-Free Guidance、ControlNet 或 Stable Diffusion 等扩展。</p>
 <div class="toc"><strong>内容导航</strong><ol>
 <li><a href="#problem">问题与核心思想</a></li><li><a href="#structure">模型整体结构</a></li><li><a href="#forward">Forward Diffusion：正向加噪</a></li><li><a href="#unet">Denoising Network：U-Net 内部机制</a></li><li><a href="#training">Training：训练过程</a></li><li><a href="#reverse">Reverse Diffusion：反向生成</a></li><li><a href="#lifecycle">训练与生成的完整生命周期</a></li><li><a href="#questions">底层问题与总结</a></li></ol></div>
 
 <h2 id="problem">一、Diffusion 要解决什么问题？</h2>
-<p>假设有一个包含大量真实照片的数据集：</p><div class="formula">\[\mathcal{D} = {x_{0}^{(1)}, x_{0}^{(2)}, \ldots, x_{0}^{(N)}}\]</div>
+<p>假设有一个包含大量真实照片的数据集：</p><div class="formula">\[\mathcal{D} = \{x_{0}^{(1)}, x_{0}^{(2)}, \ldots, x_{0}^{(N)}\}\]</div>
 <p>目标是训练模型生成新的、符合数据集分布的图像。DDPM 不直接训练网络从随机噪声生成完整图像，而是先对真实图像逐步添加随机噪声，再训练网络预测添加进去的噪声；推理时从纯噪声出发，反复预测并去除噪声。</p>
 <div class="panel blue"><strong>核心思想</strong><ol><li>取一张真实图像。</li><li>不断向图像添加随机噪声，直到接近纯噪声。</li><li>训练神经网络预测人为添加的噪声。</li><li>生成时从随机噪声开始，反复执行反向去噪。</li></ol></div>
 <p>整个模型包含两个过程：正向过程负责制造噪声，通常不需要训练神经网络；反向过程学习如何去噪，由神经网络完成。</p>
@@ -181,7 +181,7 @@ h = up_block(h)</code></pre>
 <h3>5.2 为什么随机采样时间步？</h3>
 <p>设 T=1000，希望同一个 U-Net 学会处理全部噪声等级。每次训练随机抽取一个时间步，直接生成对应带噪图像，让网络预测该步噪声。不同训练批次可能抽到 t=35、782、416、951、120 等不同等级。模型通过时间嵌入识别当前噪声等级；它是同一个网络，而不是 1000 个独立网络。</p>
 <h3>5.3 Loss Function</h3>
-<div class="panel blue"><div class="formula">\[L_{simple}=\\mathbb{E}_{x_{0},t,\epsilon}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div></div>
+<div class="panel blue"><div class="formula">\[L_{simple}=\mathbb{E}_{x_{0},t,\epsilon}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div></div>
 <p>期望表示从真实数据、时间步和高斯噪声分布中随机采样并计算平均预测误差。经典噪声预测目标使用 MSE，因为网络预测的是连续值噪声张量，而非离散类别。</p>
 <pre><code>loss = F.mse_loss(
     predicted_noise,
@@ -218,7 +218,7 @@ h = up_block(h)</code></pre>
 
 <h2 id="reverse">六、Reverse Diffusion：如何从噪声还原图像？</h2>
 <h3>6.1 反向过程目标</h3>
-<div class="formula">\[x_{0}\tox_{1}\to\ldots\tox_{t} \text{（正向）}\]</div><div class="formula">\[x_{t}\tox_{t-1}\to\ldots\tox_{0} \text{（反向）}\]</div>
+<div class="formula">\[x_{0}\to x_{1}\to\ldots\to x_{t} \text{（正向）}\]</div><div class="formula">\[x_{t}\to x_{t-1}\to\ldots\to x_{0} \text{（反向）}\]</div>
 <p>希望给定当前带噪图像 \(x_{t}\)，生成前一个时间步图像 \(x_{t-1}\)。理想上需要 q(\(x_{t-1}\)|\(x_{t}\))，但它不容易直接计算，因为不知道原始图像。DDPM 先计算已知原始图像时的后验分布，再利用神经网络预测噪声来构造反向采样。</p>
 <h3>6.2 已知原始图像时的后验分布</h3>
 <div class="formula">\[q(x_{t}|x_{t-1})=\mathcal{N}(\sqrt{\alpha_{t}}x_{t-1}, \beta_{t}I)\]</div><div class="formula">\[q(x_{t}|x_{0})=\mathcal{N}(\sqrt{\bar{\alpha}_{t}}x_{0}, (1-\bar{\alpha}_{t})I)\]</div>
@@ -302,8 +302,8 @@ def sample(model, shape, T, device):
 <h2>九、最终机制图</h2>
 <div class="panel blue"><strong>PART 01 · 正向扩散</strong><div class="formula">\[x_{0}\sim p_{data}(x_{0})\]</div><div class="formula">\[\beta_{t} \to \alpha_{t} \to \bar{\alpha}_{t}\]</div><div class="formula">\[x_{t}=\sqrt{\bar{\alpha}_{t}}x_{0}+\sqrt{1-\bar{\alpha}_{t}}\epsilon\]</div></div>
 <div class="panel purple"><strong>PART 02 · 噪声预测网络</strong><div class="formula">\[\text{输入：}(x_{t},t)\]</div><p>U-Net：Encoder → Middle → Decoder；ResBlock + Time Embedding + Attention + Skip Connection。</p><div class="formula">\[\text{输出：}\hat{\epsilon}_{\theta}(x_{t},t)\]</div></div>
-<div class="panel green"><strong>PART 03 · 模型训练</strong><div class="formula">\[Ground Truth\text{：}\epsilon\sim \mathcal{N}(0,I)\]</div><div class="formula">\[L=\\mathbb{E}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div><div class="formula">\[\theta \\leftarrow \theta - \eta\nabla\thetaL\]</div></div>
-<div class="panel blue"><strong>PART 04 · 反向生成</strong><div class="formula">\[x_{t}\sim \mathcal{N}(0,I)\]</div><div class="formula">\[\mu_{\theta}=1/\sqrt{\alpha_{t}} [x_{t}-\beta_{t}/\sqrt{1-\bar{\alpha}_{t}} \hat{\epsilon}_{\theta}]\]</div><div class="formula">\[x_{t-1}=\mu_{\theta}+\sqrt{\tilde{\beta}_{t}}z\]</div><div class="formula">\[x_{t}\to\ldots\tox_{1}\tox_{0}\]</div></div>
+<div class="panel green"><strong>PART 03 · 模型训练</strong><div class="formula">\[Ground Truth\text{：}\epsilon\sim \mathcal{N}(0,I)\]</div><div class="formula">\[L=\mathbb{E}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div><div class="formula">\[\theta \leftarrow \theta - \eta\nabla\thetaL\]</div></div>
+<div class="panel blue"><strong>PART 04 · 反向生成</strong><div class="formula">\[x_{t}\sim \mathcal{N}(0,I)\]</div><div class="formula">\[\mu_{\theta}=1/\sqrt{\alpha_{t}} [x_{t}-\beta_{t}/\sqrt{1-\bar{\alpha}_{t}} \hat{\epsilon}_{\theta}]\]</div><div class="formula">\[x_{t-1}=\mu_{\theta}+\sqrt{\tilde{\beta}_{t}}z\]</div><div class="formula">\[x_{t}\to\ldots\to x_{1}\to x_{0}\]</div></div>
 <h2>十、掌握顺序</h2>
 <table><tr><th>顺序</th><th>必须回答的问题</th><th>核心公式或机制</th></tr><tr><td>1</td><td>噪声怎么进入图像？</td><td>单步加噪</td></tr><tr><td>2</td><td>如何快速得到任意噪声等级？</td><td>累计加噪公式</td></tr><tr><td>3</td><td>网络接收什么、输出什么？</td><td>U-Net 输入输出</td></tr><tr><td>4</td><td>网络如何知道噪声等级？</td><td>Time Embedding</td></tr><tr><td>5</td><td>网络如何学会预测噪声？</td><td>Noise Prediction + MSE</td></tr><tr><td>6</td><td>如何利用预测噪声得到前一步图像？</td><td>反向高斯分布</td></tr><tr><td>7</td><td>如何从随机噪声生成图像？</td><td>Reverse Sampling</td></tr></table>
 <div class="panel green"><strong>核心主线</strong><div class="formula">\[\text{人为加噪构造监督信号} \to U-Net \text{学习预测噪声} \to \text{利用预测噪声构造反向过程} \to \text{从随机噪声生成图像}\]</div></div>

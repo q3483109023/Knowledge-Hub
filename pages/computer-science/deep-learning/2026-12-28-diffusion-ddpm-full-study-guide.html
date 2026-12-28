@@ -63,7 +63,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 </head>
 <body>
 <main>
-<a href="../../../index.html">\\leftarrow 知识库首页</a>
+<a href="../../../index.html">\leftarrow 知识库首页</a>
 <p class="kicker">DEEP LEARNING · GENERATIVE MODELS · STUDY GUIDE</p>
 <h1>Diffusion 与 DDPM：从概率推导到代码实现</h1>
 <p class="lead">以老师的 Chapter 8: Introduction to Diffusion Models 课件为主线，并结合前面关于 DDPM、U-Net 和训练 / 生成生命周期的讲解，完整推导扩散模型的前向过程、反向后验、变分下界与噪声预测目标。重点不是记住几个公式，而是理解每个系数从哪里来、每一步为什么成立，以及公式如何落到 PyTorch 代码。</p>
@@ -121,8 +121,8 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <div class="node">近似纯噪声<br>\(x_{T}\)</div>
 </div>
 <div class="diagram">
-<div class="node">真实数据分布<br>p_data(\(x_{0}\))</div><div class="arrow">\\leftarrow</div>
-<div class="node">学习反向转移<br>\(p_{\theta}\)(\(x_{t-1}\)|\(x_{t}\))</div><div class="arrow">\\leftarrow</div>
+<div class="node">真实数据分布<br>p_data(\(x_{0}\))</div><div class="arrow">\leftarrow</div>
+<div class="node">学习反向转移<br>\(p_{\theta}\)(\(x_{t-1}\)|\(x_{t}\))</div><div class="arrow">\leftarrow</div>
 <div class="node dark">标准高斯先验<br>p(\(x_{T}\))=N(0,I)</div>
 </div>
 <figcaption>上行为已知的前向扩散 q；下行为需要学习的反向生成 \(p_{\theta}\)。两条过程方向相反，但不是简单地把同一个公式倒过来。</figcaption>
@@ -138,7 +138,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <tr><td>\(x_{t}\)</td><td>第 t 步的带噪样本</td><td>经过 t 次前向转移后的变量</td></tr>
 <tr><td>\(\beta_{t}\)</td><td>0&lt;\(\beta_{t}\)&lt;1</td><td>第 t 步新增噪声的方差</td></tr>
 <tr><td>\(\alpha_{t}\)</td><td>\(\alpha_{t}\) = 1−\(\beta_{t}\)</td><td>单步保留信号的系数平方</td></tr>
-<tr><td>\(\bar{\alpha}_{t}\)</td><td>\(\bar{\alpha}_{t}\) = ∏<sub>s=1</sub><sup>t</sup> \(\alpha_{s}\)</td><td>从起点到第 t 步的累计信号保留量</td></tr>
+<tr><td>\(\bar{\alpha}_{t}\)</td><td>\(\bar{\alpha}_{t}\) = \(\prod_{s=1}^{t}\) \(\alpha_{s}\)</td><td>从起点到第 t 步的累计信号保留量</td></tr>
 <tr><td>ε / \(\epsilon_{t}\)</td><td>ε∼N(0,I)</td><td>标准高斯噪声，均值 0、协方差 I</td></tr>
 <tr><td>q</td><td>固定的前向分布</td><td>人为规定的加噪过程</td></tr>
 <tr><td>\(p_{\theta}\)</td><td>参数为 θ 的反向模型</td><td>学习如何从噪声恢复数据</td></tr>
@@ -199,7 +199,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>第二步从 \(x_{1}\) 开始：</p>
 <div class="equation">\[x_{2} = \sqrt{\alpha_{2}} x_{1} + \sqrt{\beta_{2}} \epsilon_{2}\]</div>
 <p>把 \(x_{1}\) 的表达式代入：</p>
-<div class="equation eq-left">\[x_{2} = \sqrt{\alpha_{2}}(\sqrt{\alpha_{1}}x_{0} + \sqrt{\beta_{1}}\epsilon_{1}) + \sqrt{\beta_{2}}\epsilon_{2} \\ = \sqrt{\alpha_{1}\alpha_{2}}x_{0} + \sqrt{\alpha_{2}\beta_{1}}\epsilon_{1} + \sqrt{\beta_{2}}\epsilon_{2}\]</div>
+<div class="equation eq-left">\[\begin{gathered}x_{2} = \sqrt{\alpha_{2}}(\sqrt{\alpha_{1}}x_{0} + \sqrt{\beta_{1}}\epsilon_{1}) + \sqrt{\beta_{2}}\epsilon_{2} \\ = \sqrt{\alpha_{1}\alpha_{2}}x_{0} + \sqrt{\alpha_{2}\beta_{1}}\epsilon_{1} + \sqrt{\beta_{2}}\epsilon_{2}\end{gathered}\]</div>
 <p>可以看到两件事：</p>
 <ol>
 <li>原始信号 \(x_{0}\) 的系数从 √\(\alpha_{1}\) 变成 √(\(\alpha_{1}\)\(\alpha_{2}\))，即每经过一步，就再乘一个 √α；</li>
@@ -222,7 +222,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <div class="equation major">\[V_{t} = 1-\bar{\alpha}_{t}\]</div>
 <p>可以用递推证明，最直观：</p>
 <p>当 t=1 时，\(V_{1}\)=\(\beta_{1}\)=1−\(\alpha_{1}\)，成立。假设第 t−1 步成立，则第 t 步的历史噪声先整体乘 √\(\alpha_{t}\)，再加入独立噪声 √\(\beta_{t}\)\(\epsilon_{t}\)。因此：</p>
-<div class="equation eq-left">\[V_{t} = \alpha_{t} V_{t-1} + \beta_{t} \\ = \alpha_{t}(1-\bar{\alpha}_{t-1}) + \beta_{t} \\ = \alpha_{t} - \alpha_{t}\bar{\alpha}_{t-1} + \beta_{t} \\ = 1 - \alpha_{t}\bar{\alpha}_{t-1} \\ = 1 - \bar{\alpha}_{t}\]</div>
+<div class="equation eq-left">\[\begin{gathered}V_{t} = \alpha_{t} V_{t-1} + \beta_{t} \\ = \alpha_{t}(1-\bar{\alpha}_{t-1}) + \beta_{t} \\ = \alpha_{t} - \alpha_{t}\bar{\alpha}_{t-1} + \beta_{t} \\ = 1 - \alpha_{t}\bar{\alpha}_{t-1} \\ = 1 - \bar{\alpha}_{t}\end{gathered}\]</div>
 <p>最后一步是因为 \(\bar{\alpha}_{t}\)=\(\alpha_{t}\)\(\bar{\alpha}_{t-1}\)。这证明累计噪声的方差不是简单地把 \(\beta_{1}\)+…+\(\beta_{t}\) 相加，而是要考虑旧噪声被后续步骤衰减的影响。</p>
 
 <h3>4.4 把所有噪声合并为一个 ε</h3>
@@ -243,19 +243,19 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>因此：</p>
 <div class="equation major">\[q(x_{T} | x_{0}) \approx \mathcal{N}(0,I)\]</div>
 <p>这表示终点分布对原始样本 \(x_{0}\) 的依赖已经很弱。若 \(x_{0}\) 来自复杂的真实数据分布，逐步加入高斯噪声会让它的分布逐渐平滑；当信号项几乎消失时，条件分布接近同一个标准高斯分布，模型便可以从这个简单先验开始生成。</p>
-<p>要区分：给定固定 \(x_{0}\) 时，q(\(x_{t}\)|\(x_{0}\)) 是高斯分布；对整个数据集积分得到的边缘分布 q(\(x_{t}\))=\\intq(\(x_{t}\)|\(x_{0}\))p_data(\(x_{0}\))\(dx_{0}\) 一般是高斯混合，未必在中间时刻仍是单一高斯。</p>
+<p>要区分：给定固定 \(x_{0}\) 时，q(\(x_{t}\)|\(x_{0}\)) 是高斯分布；对整个数据集积分得到的边缘分布 q(\(x_{t}\))=\int q(\(x_{t}\)|\(x_{0}\))p_data(\(x_{0}\))\(dx_{0}\) 一般是高斯混合，未必在中间时刻仍是单一高斯。</p>
 
 <h2 id="reverse">5. 反向过程：模型要学习什么</h2>
 <h3>5.1 前向链是已知的，反向链不是简单代数逆运算</h3>
 <p>前向过程为：</p>
 <div class="equation">\[x_{0} \to x_{1} \to x_{2} \to \ldots \to x_{T}\]</div>
 <p>它的联合条件分布按马尔可夫性质分解为：</p>
-<div class="equation">\[q(x_{1}:_{T} | x_{0}) = \prod_{t=1}_{T} q(x_{t} | x_{t-1})\]</div>
+<div class="equation">\[q(x_{1:T} | x_{0}) = \prod_{t=1}^{T} q(x_{t} | x_{t-1})\]</div>
 <p>马尔可夫性质表示：已知当前状态 \(x_{t-1}\) 后，下一状态 \(x_{t}\) 不再需要额外依赖更早的 \(x_{0}\),…,\(x_{t-2}\)。</p>
 <p>生成时需要走相反方向：</p>
-<div class="equation">\[x_{T} \to x_{T}_{-1} \to \ldots \to x_{1} \to x_{0}\]</div>
+<div class="equation">\[x_{T} \to x_{T-1} \to \ldots \to x_{1} \to x_{0}\]</div>
 <p>定义反向模型：</p>
-<div class="equation major">\[p_{\theta}(x_{0}:_{T}) = p(x_{T}) \prod_{t=1}_{T} p_{\theta}(x_{t-1} | x_{t})\]</div>
+<div class="equation major">\[p_{\theta}(x_{0:T}) = p(x_{T}) \prod_{t=1}^{T} p_{\theta}(x_{t-1} | x_{t})\]</div>
 <p>其中终点先验通常固定为 p(\(x_{T}\))=N(0,I)，每一步反向转移由神经网络参数 θ 决定。一般将它建模为高斯分布：</p>
 <div class="equation">\[p_{\theta}(x_{t-1} | x_{t}) = \mathcal{N}(x_{t-1} ; \mu_{\theta}(x_{t},t), \Sigma_{\theta}(x_{t},t))\]</div>
 <p>\(\mu_{\theta}\) 表示模型认为应该往哪个方向去噪；\(\Sigma_{\theta}\) 决定反向采样时的随机性。课件第 34–37 页先以这个一般形式讲反向概率模型。</p>
@@ -271,29 +271,29 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 
 <h3>6.1 我们真正想最大化什么？</h3>
 <p>训练样本 \(x_{0}\) 来自真实数据集。生成模型希望提高训练样本在模型下的概率 \(p_{\theta}\)(\(x_{0}\))，即最大化对数似然：</p>
-<div class="equation">\[max\theta \log p_{\theta}(x_{0})\]</div>
+<div class="equation">\[\max_{\theta} \log p_{\theta}(x_{0})\]</div>
 <p>但反向模型带有隐藏变量 \(x_{1}\),…,\(x_{T}\)。观察到 \(x_{0}\) 时，模型的边缘似然必须把这些中间变量积分掉：</p>
-<div class="equation">\[p_{\theta}(x_{0}) = \\int p_{\theta}(x_{0}:_{T}) dx_{1}:_{T}\]</div>
-<p>这个高维积分一般难以直接计算，因此引入一个已知的辅助分布 q(\(x_{1}\):<sub>T</sub>|\(x_{0}\))，也就是前向扩散分布。</p>
+<div class="equation">\[p_{\theta}(x_{0}) = \int p_{\theta}(x_{0:T}) dx_{1:T}\]</div>
+<p>这个高维积分一般难以直接计算，因此引入一个已知的辅助分布 q(\(x_{1:T}\)|\(x_{0}\))，也就是前向扩散分布。</p>
 
 <h3>6.2 引入 q 并使用 Jensen 不等式</h3>
-<p>在积分中乘上并除以 q(\(x_{1}\):<sub>T</sub>|\(x_{0}\))：</p>
-<div class="equation eq-left">\[p_{\theta}(x_{0}) \\ = \\int q(x_{1}:_{T}|x_{0}) \cdot [p_{\theta}(x_{0}:_{T}) / q(x_{1}:_{T}|x_{0})] dx_{1}:_{T} \\ = \mathbb{E}_{q(x1}:_{T}|x_{0})[p_{\theta}(x_{0}:_{T}) / q(x_{1}:_{T}|x_{0})]\]</div>
-<p>对数函数 log 是凹函数，Jensen 不等式给出 log E[Y] ≥ E[log Y]。令 Y=\(p_{\theta}\)(\(x_{0}\):<sub>T</sub>)/q(\(x_{1}\):<sub>T</sub>|\(x_{0}\))，得到：</p>
-<div class="equation major">\[\log p_{\theta}(x_{0}) \ge \mathbb{E}_{q}[ \log p_{\theta}(x_{0}:_{T}) - \log q(x_{1}:_{T}|x_{0}) ]\]</div>
+<p>在积分中乘上并除以 q(\(x_{1:T}\)|\(x_{0}\))：</p>
+<div class="equation eq-left">\[\begin{gathered}p_{\theta}(x_{0}) \\ = \int q(x_{1:T}|x_{0}) \cdot [p_{\theta}(x_{0:T}) / q(x_{1:T}|x_{0})] dx_{1:T} \\ = \mathbb{E}_{q(x1:T}|x_{0})[p_{\theta}(x_{0:T}) / q(x_{1:T}|x_{0})]\end{gathered}\]</div>
+<p>对数函数 log 是凹函数，Jensen 不等式给出 log E[Y] ≥ E[log Y]。令 Y=\(p_{\theta}\)(\(x_{0:T}\))/q(\(x_{1:T}\)|\(x_{0}\))，得到：</p>
+<div class="equation major">\[\log p_{\theta}(x_{0}) \ge \mathbb{E}_{q}[ \log p_{\theta}(x_{0:T}) - \log q(x_{1:T}|x_{0}) ]\]</div>
 <p>右侧称为 evidence lower bound，简称 ELBO（证据下界）。最大化这个下界，可以间接提高对数似然。</p>
 <p>如果改写成最小化负对数似然，则不等号方向反过来：</p>
-<div class="equation major">\[-\log p_{\theta}(x_{0}) \le \mathbb{E}_{q}[ -\log p_{\theta}(x_{0}:_{T}) + \log q(x_{1}:_{T}|x_{0}) ]\]</div>
+<div class="equation major">\[-\log p_{\theta}(x_{0}) \le \mathbb{E}_{q}[ -\log p_{\theta}(x_{0:T}) + \log q(x_{1:T}|x_{0}) ]\]</div>
 <p>右侧就是负 ELBO。后面把它记为 \(L_{VLB}\)。</p>
 
 <h3>6.3 展开两个联合分布</h3>
 <p>前向过程和反向过程均为马尔可夫链：</p>
 <div class="split">
-<div class="mini"><strong>前向联合条件分布</strong><div class="equation">\[q(x_{1}:_{T}|x_{0})=\prod_{t=1}_{T} q(x_{t}|x_{t-1})\]</div></div>
-<div class="mini"><strong>反向联合分布</strong><div class="equation">\[p_{\theta}(x_{0}:_{T})=p(x_{T})\prod_{t=1}_{T}p_{\theta}(x_{t-1}|x_{t})\]</div></div>
+<div class="mini"><strong>前向联合条件分布</strong><div class="equation">\[q(x_{1:T}|x_{0})=\prod_{t=1}^{T} q(x_{t}|x_{t-1})\]</div></div>
+<div class="mini"><strong>反向联合分布</strong><div class="equation">\[p_{\theta}(x_{0:T})=p(x_{T})\prod_{t=1}^{T}p_{\theta}(x_{t-1}|x_{t})\]</div></div>
 </div>
 <p>将它们代入负 ELBO：</p>
-<div class="equation eq-left">\[L_{VLB} = \mathbb{E}_{q}[ -\log p(x_{T}) \\ - \sum_{t=1}^{T} \log p_{\theta}(x_{t-1}|x_{t}) \\ + \sum_{t=1}^{T} \log q(x_{t}|x_{t-1}) ]\]</div>
+<div class="equation eq-left">\[\begin{gathered}L_{VLB} = \mathbb{E}_{q}[ -\log p(x_{T}) \\ - \sum_{t=1}^{T} \log p_{\theta}(x_{t-1}|x_{t}) \\ + \sum_{t=1}^{T} \log q(x_{t}|x_{t-1}) ]\end{gathered}\]</div>
 <p>这已经把整体目标变成了一系列逐步转移项。再用贝叶斯关系，把每个前向条件转移与“给定 \(x_{0}\)、\(x_{t}\) 时的真实反向后验”联系起来，就能整理成 KL 项。</p>
 
 <h3>6.4 为什么会出现 q(\(x_{t-1}\)|\(x_{t}\),\(x_{0}\))？</h3>
@@ -327,29 +327,29 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>单步前向转移为：</p>
 <div class="equation">\[q(x_{t} | x_{t-1}) = \mathcal{N}( x_{t} ; \sqrt{\alpha_{t}} x_{t-1}, \beta_{t} I )\]</div>
 <p>利用贝叶斯公式：</p>
-<div class="equation">\[q(x_{t-1}|x_{t},x_{0}) \\propto q(x_{t}|x_{t-1})q(x_{t-1}|x_{0})\]</div>
+<div class="equation">\[q(x_{t-1}|x_{t},x_{0}) \propto q(x_{t}|x_{t-1})q(x_{t-1}|x_{0})\]</div>
 <p>两个高斯关于同一个未知变量 \(x_{t-1}\) 的乘积，仍然是关于 \(x_{t-1}\) 的高斯分布。要得到它的均值和方差，只需要把指数中的二次项配方。</p>
 
 <h3>7.2 先求方差：精度相加</h3>
 <p>为便于书写，令 u=\(x_{t-1}\)。忽略与 u 无关的归一化常数，两个密度相乘的指数部分为：</p>
-<div class="equation eq-left">\[-\\frac{1}{2} [ \lVert u-\sqrt{\bar{\alpha}_{t-1}}x_{0} \rVert^{2} /(1-\bar{\alpha}_{t-1}) \\ + \lVert x_{t}-\sqrt{\alpha_{t}}u \rVert^{2} / \beta_{t} ]\]</div>
+<div class="equation eq-left">\[\begin{gathered}-\frac{1}{2} [ \lVert u-\sqrt{\bar{\alpha}_{t-1}}x_{0} \rVert^{2} /(1-\bar{\alpha}_{t-1}) \\ + \lVert x_{t}-\sqrt{\alpha_{t}}u \rVert^{2} / \beta_{t} ]\end{gathered}\]</div>
 <p>看 u 的二次项。第一项贡献的精度（方差的倒数）为 1/(1−\(\bar{\alpha}_{t-1}\))；第二项中 u 前面的线性系数为 √\(\alpha_{t}\)，因此贡献 \(\alpha_{t}\)/\(\beta_{t}\)。总精度：</p>
-<div class="equation">\[\\Lambda_{t} = 1/(1-\bar{\alpha}_{t-1}) + \alpha_{t}/\beta_{t}\]</div>
+<div class="equation">\[\Lambda_{t} = 1/(1-\bar{\alpha}_{t-1}) + \alpha_{t}/\beta_{t}\]</div>
 <p>通分：</p>
-<div class="equation eq-left">\[\\Lambda_{t} = [\beta_{t} + \alpha_{t}(1-\bar{\alpha}_{t-1})] / [\beta_{t}(1-\bar{\alpha}_{t-1})]\]</div>
+<div class="equation eq-left">\[\Lambda_{t} = [\beta_{t} + \alpha_{t}(1-\bar{\alpha}_{t-1})] / [\beta_{t}(1-\bar{\alpha}_{t-1})]\]</div>
 <p>利用 \(\alpha_{t}\)+\(\beta_{t}\)=1，以及 \(\bar{\alpha}_{t}\)=\(\alpha_{t}\)\(\bar{\alpha}_{t-1}\)：</p>
-<div class="equation eq-left">\[\beta_{t} + \alpha_{t}(1-\bar{\alpha}_{t-1}) \\ = \beta_{t} + \alpha_{t} - \alpha_{t}\bar{\alpha}_{t-1} \\ = 1-\bar{\alpha}_{t}\]</div>
+<div class="equation eq-left">\[\begin{gathered}\beta_{t} + \alpha_{t}(1-\bar{\alpha}_{t-1}) \\ = \beta_{t} + \alpha_{t} - \alpha_{t}\bar{\alpha}_{t-1} \\ = 1-\bar{\alpha}_{t}\end{gathered}\]</div>
 <p>因此：</p>
-<div class="equation">\[\\Lambda_{t} = (1-\bar{\alpha}_{t}) / [\beta_{t}(1-\bar{\alpha}_{t-1})]\]</div>
+<div class="equation">\[\Lambda_{t} = (1-\bar{\alpha}_{t}) / [\beta_{t}(1-\bar{\alpha}_{t-1})]\]</div>
 <p>方差是精度的倒数，所以：</p>
 <div class="equation major">\[\tilde{\beta}_{t} = \beta_{t}(1-\bar{\alpha}_{t-1})/(1-\bar{\alpha}_{t})\]</div>
 
 <h3>7.3 再求均值：线性项乘以后验方差</h3>
-<p>对于高斯分布，若指数中的二次项精度为 \\Lambda，线性项系数为 h，则均值为 \(\\Lambda^{-1}\)h。展开上面的平方项，u 的线性项系数为：</p>
+<p>对于高斯分布，若指数中的二次项精度为 \Lambda，线性项系数为 h，则均值为 \(\Lambda^{-1}\)h。展开上面的平方项，u 的线性项系数为：</p>
 <div class="equation">\[h = [\sqrt{\bar{\alpha}_{t-1}}/(1-\bar{\alpha}_{t-1})]x_{0} + [\sqrt{\alpha_{t}}/\beta_{t}]x_{t}\]</div>
 <p>所以 \(\tilde{\mu}_{t}\)=\(\tilde{\beta}_{t}\) h。分别乘开两个系数：</p>
-<div class="equation eq-left">\[x_{0} \text{的系数：} \tilde{\beta}_{t} \sqrt{\bar{\alpha}_{t-1}}/(1-\bar{\alpha}_{t-1}) \\ = \sqrt{\bar{\alpha}_{t-1}} \beta_{t}/(1-\bar{\alpha}_{t})\]</div>
-<div class="equation eq-left">\[x_{t} \text{的系数：} \tilde{\beta}_{t} \sqrt{\alpha_{t}}/\beta_{t} \\ = \sqrt{\alpha_{t}}(1-\bar{\alpha}_{t-1})/(1-\bar{\alpha}_{t})\]</div>
+<div class="equation eq-left">\[\begin{gathered}x_{0} \text{的系数：} \tilde{\beta}_{t} \sqrt{\bar{\alpha}_{t-1}}/(1-\bar{\alpha}_{t-1}) \\ = \sqrt{\bar{\alpha}_{t-1}} \beta_{t}/(1-\bar{\alpha}_{t})\end{gathered}\]</div>
+<div class="equation eq-left">\[\begin{gathered}x_{t} \text{的系数：} \tilde{\beta}_{t} \sqrt{\alpha_{t}}/\beta_{t} \\ = \sqrt{\alpha_{t}}(1-\bar{\alpha}_{t-1})/(1-\bar{\alpha}_{t})\end{gathered}\]</div>
 <p>最终得到：</p>
 <div class="equation major">\[\tilde{\mu}_{t}(x_{t},x_{0}) = [\sqrt{\bar{\alpha}_{t-1}} \beta_{t}/(1-\bar{\alpha}_{t})]x_{0} + [\sqrt{\alpha_{t}}(1-\bar{\alpha}_{t-1})/(1-\bar{\alpha}_{t})]x_{t}\]</div>
 <p>于是完整真实后验为：</p>
@@ -395,11 +395,11 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>真实后验与模型分布都是高斯。设：</p>
 <div class="equation">\[q = \mathcal{N}(\tilde{\mu}_{t}, \tilde{\beta}_{t}I)\text{，} p_{\theta} = \mathcal{N}(\mu_{\theta}, \sigma_{t}^{2}I)\]</div>
 <p>两个 d 维高斯分布的 KL 散度为：</p>
-<div class="equation eq-left">\[D_{KL}(\mathcal{N}(m_{1},S_{1})\VertN(m_{2},S_{2})) \\ = \\frac{1}{2}[ \operatorname{tr}(S_{2}^{-1}S_{1}) + (m_{2}-m_{1})^{T}S_{2}^{-1}(m_{2}-m_{1}) - d + \log(|S_{2}|/|S_{1}|) ]\]</div>
+<div class="equation eq-left">\[\begin{gathered}D_{KL}(\mathcal{N}(m_{1},S_{1})\Vert N(m_{2},S_{2})) \\ = \frac{1}{2}[ \operatorname{tr}(S_{2}^{-1}S_{1}) + (m_{2}-m_{1})^{T}S_{2}^{-1}(m_{2}-m_{1}) - d + \log(|S_{2}|/|S_{1}|) ]\end{gathered}\]</div>
 <p>在这里，模型方差 \(\sigma_{t}^{2}\)I 是固定的或单独参数化的。对于优化均值网络 θ 的部分，trace、log-determinant 等项不含 \(\mu_{\theta}\)；真正依赖 \(\mu_{\theta}\) 的项是：</p>
 <div class="equation">\[L_{t-1} = 1/(2\sigma_{t}^{2}) \cdot \mathbb{E}[ \lVert \tilde{\mu}_{t}-\mu_{\theta} \rVert^{2} ] + \text{与均值无关的常数}\]</div>
 <p>把第 8.2 节和第 8.3 节的均值分别代入：</p>
-<div class="equation eq-left">\[\tilde{\mu}_{t}-\mu_{\theta} \\ = 1/\sqrt{\alpha_{t}} \cdot [ -\beta_{t} \epsilon/\sqrt{1-\bar{\alpha}_{t}} + \beta_{t} \epsilon_{\theta}/\sqrt{1-\bar{\alpha}_{t}} ] \\ = \beta_{t}/[\sqrt{\alpha_{t}}\sqrt{1-\bar{\alpha}_{t}}] \cdot (\epsilon_{\theta}-\epsilon)\]</div>
+<div class="equation eq-left">\[\begin{gathered}\tilde{\mu}_{t}-\mu_{\theta} \\ = 1/\sqrt{\alpha_{t}} \cdot [ -\beta_{t} \epsilon/\sqrt{1-\bar{\alpha}_{t}} + \beta_{t} \epsilon_{\theta}/\sqrt{1-\bar{\alpha}_{t}} ] \\ = \beta_{t}/[\sqrt{\alpha_{t}}\sqrt{1-\bar{\alpha}_{t}}] \cdot (\epsilon_{\theta}-\epsilon)\end{gathered}\]</div>
 <p>平方范数：</p>
 <div class="equation">\[\lVert \tilde{\mu}_{t}-\mu_{\theta} \rVert^{2} = \beta_{t}^{2}/[\alpha_{t}(1-\bar{\alpha}_{t})] \cdot \lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}\]</div>
 <p>所以逐步 KL 中与网络参数有关的部分为：</p>
@@ -409,7 +409,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 
 <h3>8.5 为什么论文和实践还常用简化目标？</h3>
 <p>原始变分目标会为不同时间步带上 \(\lambda_{t}\) 权重。Ho et al. 发现，直接使用不带该权重的简单目标也能取得良好效果，因而常采用：</p>
-<div class="equation major">\[L_{simple} = \mathbb{E}_{x0},t,\epsilon[ \lVert \epsilon-\epsilon_{\theta}( \sqrt{\bar{\alpha}_{t}}x_{0} + \sqrt{1-\bar{\alpha}_{t}}\epsilon, t ) \rVert^{2} ]\]</div>
+<div class="equation major">\[L_{simple} = \mathbb{E}_{x_0,t,\epsilon}[ \lVert \epsilon-\epsilon_{\theta}( \sqrt{\bar{\alpha}_{t}}x_{0} + \sqrt{1-\bar{\alpha}_{t}}\epsilon, t ) \rVert^{2} ]\]</div>
 <p>其中 \(x_{0}\) 从数据集采样，t 从 {1,…,T} 均匀采样，ε∼N(0,I)。这称为 simplified noise-prediction objective。</p>
 <div class="callout amber">
 <strong>重要区别：</strong>\(L_{VLB}\) 是由最大似然 / ELBO 推导出来的、带有各时间步权重和边界项的目标；\(L_{simple}\) 是 DDPM 实践中常用的简化噪声 MSE。它们相关，但不能说二者在数学上完全相同。若要做严格似然估计，应回到完整的变分目标。
@@ -490,7 +490,7 @@ def q_sample(x0, t, noise):
 <p>此训练步骤对应的数学式为：</p>
 <div class="equation">\[t\sim Uniform({1,\ldots,T})\text{；} \epsilon\sim \mathcal{N}(0,I)\]</div>
 <div class="equation">\[x_{t} = \sqrt{\bar{\alpha}_{t}}x_{0} + \sqrt{1-\bar{\alpha}_{t}}\epsilon\]</div>
-<div class="equation">\[\theta \\leftarrow optimizer_step( \nabla\theta \lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2} )\]</div>
+<div class="equation">\[\theta \leftarrow optimizer_step( \nabla\theta \lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2} )\]</div>
 <p>实际代码使用 0 起始索引，所以 t 的数值范围是 0,…,T−1；对应数学时间步要加 1。这只是编程索引和数学记号的差异。</p>
 
 <h3>9.5 训练中为什么不执行完整 T 步？</h3>
@@ -752,7 +752,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <li><strong>为什么累积噪声方差是 1−\(\bar{\alpha}_{t}\)？</strong> 展开历史噪声方差并利用独立性，递推得 \(V_{t}\)=\(\alpha_{t}\)\(V_{t-1}\)+\(\beta_{t}\)=1−\(\bar{\alpha}_{t}\)。</li>
 <li><strong>为什么 q(\(x_{t-1}\)|\(x_{t}\),\(x_{0}\)) 是高斯？</strong> 它正比于两个关于 \(x_{t-1}\) 的高斯密度乘积，配方后仍为高斯。</li>
 <li><strong>为什么模型学习反向过程需要 ELBO？</strong> \(p_{\theta}\)(\(x_{0}\)) 要对所有隐藏中间状态积分，直接计算困难；引入 q 并用 Jensen 不等式得到可优化下界。</li>
-<li><strong>为什么最终目标能变成噪声 MSE？</strong> 真实后验均值和模型均值都能写成 ε 的线性函数，高斯 KL 的均值项便变成加权的 ||ε−\(\epsilon_{\theta}\)||<sup>2</sup>。</li>
+<li><strong>为什么最终目标能变成噪声 MSE？</strong> 真实后验均值和模型均值都能写成 ε 的线性函数，高斯 KL 的均值项便变成加权的 \(\lVert\epsilon-\epsilon_{\theta}\rVert^{2}\)。</li>
 <li><strong>训练和采样最大的执行差异是什么？</strong> 训练随机抽单个 t，采样从 T 到 1 逐步反向执行。</li>
 </ol>
 
@@ -765,7 +765,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <div class="equation">\[\tilde{\beta}_{t}=\beta_{t}(1-\bar{\alpha}_{t-1})/(1-\bar{\alpha}_{t})\]</div>
 <div class="equation">\[\tilde{\mu}_{t} = [\sqrt{\bar{\alpha}_{t-1}}\beta_{t}/(1-\bar{\alpha}_{t})]x_{0} + [\sqrt{\alpha_{t}}(1-\bar{\alpha}_{t-1})/(1-\bar{\alpha}_{t})]x_{t}\]</div>
 <div class="equation major">\[\mu_{\theta}(x_{t},t)=1/\sqrt{\alpha_{t}} [x_{t}-\beta_{t}/\sqrt{1-\bar{\alpha}_{t}} \epsilon_{\theta}(x_{t},t)]\]</div>
-<div class="equation major">\[L_{simple}=\mathbb{E}_{x0},t,\epsilon[\lVert \epsilon-\epsilon_{\theta}(\sqrt{\bar{\alpha}_{t}}x_{0}+\sqrt{1-\bar{\alpha}_{t}}\epsilon,t) \rVert^{2}]\]</div>
+<div class="equation major">\[L_{simple}=\mathbb{E}_{x_0,t,\epsilon}[\lVert \epsilon-\epsilon_{\theta}(\sqrt{\bar{\alpha}_{t}}x_{0}+\sqrt{1-\bar{\alpha}_{t}}\epsilon,t) \rVert^{2}]\]</div>
 <div class="equation">\[x_{t-1}=\mu_{\theta}(x_{t},t)+\sigma_{t}z\text{，} z\sim \mathcal{N}(0,I)\]</div>
 
 <h3>15.4 课件涉及的代表性论文</h3>
@@ -787,7 +787,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 
 <footer>
 <p>资料说明：主线依据用户提供的《Chapter8 Diffusion》课件（重点为 PDF 页 16–27、28–31、34–43、50–51），并将此前关于 DDPM、U-Net、训练与采样机制的解释整合进同一逻辑体系。推导部分补充了课件公式之间省略的代数步骤；DDIM 和 Flow Matching 只按课件覆盖范围介绍，没有把课件未展示的完整公式伪装成课堂内容。</p>
-<p>符号统一约定：\(\alpha_{t}\)=1−\(\beta_{t}\)，\(\bar{\alpha}_{t}\)=∏<sub>s=1</sub><sup>t</sup>\(\alpha_{s}\)；数学时间步从 1 开始，示例代码索引从 0 开始。页面不依赖外部数学脚本或第三方资源。</p>
+<p>符号统一约定：\(\alpha_{t}\)=1−\(\beta_{t}\)，\(\bar{\alpha}_{t}\)=\(\prod_{s=1}^{t}\)\(\alpha_{s}\)；数学时间步从 1 开始，示例代码索引从 0 开始。页面不依赖外部数学脚本或第三方资源。</p>
 </footer>
 </main>
 </body>
