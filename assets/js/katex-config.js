@@ -1,26 +1,31 @@
 (function () {
   "use strict";
 
-  // Shared KaTeX loader for all Knowledge-Hub learning pages.
-  // Keep the version pinned here; individual pages should only include this file.
+  // Shared KaTeX loader for Knowledge-Hub pages.
+  // This script is loaded from the absolute GitHub Pages URL so it also works
+  // when the article HTML is displayed inside a srcdoc/sandbox iframe.
   var VERSION = "0.16.22";
-  var CDN_BASE = "https://cdn.jsdelivr.net/npm/katex@" + VERSION + "/dist/";
+  var CDN_BASES = [
+    "https://cdn.jsdelivr.net/npm/katex@" + VERSION + "/dist/",
+    "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/" + VERSION + "/",
+    "https://cdn.bootcdn.net/ajax/libs/KaTeX/" + VERSION + "/"
+  ];
   var STYLE_ID = "knowledge-katex-style";
+  var RENDERED_ATTRIBUTE = "data-knowledge-katex-rendered";
 
-  function addStylesheet() {
-    if (document.getElementById(STYLE_ID)) return;
-    var link = document.createElement("link");
-    link.id = STYLE_ID;
-    link.rel = "stylesheet";
-    link.href = CDN_BASE + "katex.min.css";
-    document.head.appendChild(link);
-
-    var style = document.createElement("style");
-    style.textContent =
-      ".katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.2em 0;margin:1em 0}" +
-      ".katex .text{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"Noto Sans CJK SC\",\"Microsoft YaHei\",sans-serif}" +
-      ".katex{font-size:1.04em}";
-    document.head.appendChild(style);
+  function loadStylesheet(base) {
+    return new Promise(function (resolve, reject) {
+      var link = document.createElement("link");
+      link.id = STYLE_ID;
+      link.rel = "stylesheet";
+      link.href = base + "katex.min.css";
+      link.onload = function () { resolve(link); };
+      link.onerror = function () {
+        link.remove();
+        reject(new Error("Unable to load KaTeX stylesheet from " + base));
+      };
+      document.head.appendChild(link);
+    });
   }
 
   function loadScript(src) {
@@ -28,17 +33,22 @@
       var script = document.createElement("script");
       script.src = src;
       script.async = true;
-      script.onload = resolve;
+      script.onload = function () { resolve(script); };
       script.onerror = function () {
-        reject(new Error("Unable to load KaTeX resource: " + src));
+        script.remove();
+        reject(new Error("Unable to load KaTeX script: " + src));
       };
       document.head.appendChild(script);
     });
   }
 
   function renderMath(root) {
-    if (typeof window.renderMathInElement !== "function") return;
-    window.renderMathInElement(root || document.body, {
+    if (typeof window.renderMathInElement !== "function") {
+      throw new Error("KaTeX auto-render extension is not available.");
+    }
+    var target = root || document.body;
+    if (target.getAttribute && target.getAttribute(RENDERED_ATTRIBUTE) === "true") return;
+    window.renderMathInElement(target, {
       delimiters: [
         { left: "\\[", right: "\\]", display: true },
         { left: "\\(", right: "\\)", display: false }
@@ -52,22 +62,39 @@
         "\\EE": "\\mathbb{E}"
       }
     });
+    if (target.setAttribute) target.setAttribute(RENDERED_ATTRIBUTE, "true");
   }
 
   window.renderKnowledgeMath = renderMath;
 
-  function boot() {
-    addStylesheet();
-    loadScript(CDN_BASE + "katex.min.js")
-      .then(function () {
-        return loadScript(CDN_BASE + "contrib/auto-render.min.js");
-      })
+  function loadFrom(index) {
+    if (index >= CDN_BASES.length) {
+      throw new Error("All configured KaTeX CDNs failed to load.");
+    }
+    var base = CDN_BASES[index];
+    return loadStylesheet(base)
+      .then(function () { return loadScript(base + "katex.min.js"); })
+      .then(function () { return loadScript(base + "contrib/auto-render.min.js"); })
       .then(function () {
         renderMath(document.body);
+        document.documentElement.setAttribute("data-katex-status", "rendered");
+        document.documentElement.setAttribute("data-katex-version", VERSION);
       })
       .catch(function (error) {
-        console.warn("Knowledge-Hub KaTeX rendering unavailable; raw LaTeX remains visible.", error);
+        console.warn("KaTeX CDN failed; trying the next configured source.", error);
+        var existingStyle = document.getElementById(STYLE_ID);
+        if (existingStyle) existingStyle.remove();
+        return loadFrom(index + 1);
       });
+  }
+
+  function boot() {
+    if (document.documentElement.getAttribute("data-katex-status") === "rendered") return;
+    document.documentElement.setAttribute("data-katex-status", "loading");
+    loadFrom(0).catch(function (error) {
+      document.documentElement.setAttribute("data-katex-status", "failed");
+      console.error("Knowledge-Hub: KaTeX could not be loaded from any configured CDN.", error);
+    });
   }
 
   if (document.readyState === "loading") {
