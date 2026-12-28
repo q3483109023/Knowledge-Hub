@@ -1,0 +1,7 @@
+{
+  "name": "katex",
+  "version": "0.16.27",
+  "source": "https://www.npmjs.com/package/katex/v/0.16.27",
+  "license": "MIT",
+  "distribution": "complete npm dist/ directory, including contrib/ and fonts/"
+}
