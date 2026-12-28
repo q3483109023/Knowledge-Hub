@@ -1,1 +1,408 @@
-placeholder
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DDPM 扩散模型原理整理</title><style>
+body{font:16px/1.8 system-ui,sans-serif;color:#26313e;margin:0;background:#f7f8fa}
+main{max-width:850px;margin:auto;padding:24px}
+h1{font-size:28px}h2{font-size:22px;margin-top:32px}h3{font-size:18px;margin-top:24px}
+blockquote,table,pre{background:white;border:1px solid #dce1e7;border-radius:8px;padding:18px;margin:16px 0}
+blockquote{border-left:4px solid #2563eb;color:#445}
+table{border-collapse:collapse;width:100%}
+td,th{border:1px solid #ccd4dd;padding:8px;text-align:left}
+pre{white-space:pre-wrap;background:#eef1f5;overflow-x:auto}
+code{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.math{font-family:Georgia,'Times New Roman',serif;font-style:italic}
+.math-display{background:#fff;border:1px solid #dce1e7;border-radius:8px;padding:14px 18px;margin:14px 0;text-align:center;font-family:Georgia,'Times New Roman',serif;font-size:16px;overflow-x:auto}
+li.math-block{list-style:none;background:#f4f6f8;border-radius:6px;padding:10px 14px;margin:8px 0;font-family:Georgia,'Times New Roman',serif}
+.box{display:inline-block;border:1px solid #2563eb;border-radius:6px;padding:2px 10px;background:#eef4ff}
+sub,sup{font-size:0.75em}
+a{color:#24568a}
+hr{border:none;border-top:1px solid #dce1e7;margin:28px 0}
+footer{margin-top:32px;font-size:13px;color:#526171}
+@media print{blockquote,table,pre,.math-display,li.math-block{break-inside:avoid}}
+</style></head>
+<body><main>
+<a href="../../../index.html">← 知识库首页</a>
+<h1>DDPM 扩散模型原理整理</h1>
+<blockquote>本文按照“噪声与方差 → 单步前向扩散 → 多步累积与闭式解 → 训练阶段 → 反向采样 → 代码实现”的逻辑整理，重点说明每一步公式中系数、方差、标准差和时间步之间的关系。</blockquote>
+<hr>
+<h2>1. 核心总览</h2>
+<p>DDPM（Denoising Diffusion Probabilistic Models）的基本思想是：</p>
+<ol><li><strong>前向扩散</strong>：逐步向原始图像中加入高斯噪声，最终使图像接近纯噪声。</li><li><strong>训练去噪网络</strong>：让 U-Net 根据带噪图像和时间步预测噪声。</li><li><strong>反向采样</strong>：从纯噪声开始，利用训练好的网络逐步去除噪声，生成图像。</li></ol>
+<p>需要特别区分：</p>
+<ul>
+<li><strong>前向扩散</strong>：固定的数学过程，没有可学习参数。</li>
+<li><strong>去噪网络 U-Net</strong>：唯一主要需要训练的部分。</li>
+<li><strong>反向过程</strong>：推理或采样阶段使用，本身的更新公式通常也是固定的。</li>
+</ul>
+<hr>
+<h2>2. 高斯噪声的基本含义</h2>
+<p>扩散模型通常使用标准正态分布生成噪声：</p>
+<div class="math-display">ε∼N(0,I)</div>
+<p>其中：</p>
+<ul>
+<li><span class="math">ε</span> 是噪声张量；</li>
+<li>均值为 <span class="math">0</span>；</li>
+<li><span class="math">I</span> 是单位协方差矩阵；</li>
+<li>每个像素位置的噪声均值为 <span class="math">0</span>，方差为 <span class="math">1</span>；</li>
+<li>不同像素之间通常相互独立。</li>
+</ul>
+<p>对于单个像素，也可以写成：</p>
+<div class="math-display">ε<sub>i</sub>∼N(0,1)</div>
+<p>这里的方差是 <span class="math">1</span>，标准差也是 <span class="math">1</span>。</p>
+<hr>
+<h2>3. 为什么噪声公式中出现 <span class="math">√(β<sub>t</sub>)</span></h2>
+<h3>3.1 单步加噪公式</h3>
+<p>DDPM 的单步前向转移过程为：</p>
+<div class="math-display">x<sub>t</sub>=√(1-β<sub>t</sub>)x<sub>t-1</sub>+√(β<sub>t</sub>)ε<sub>t</sub></div>
+<p>定义：</p>
+<div class="math-display">α<sub>t</sub>=1-β<sub>t</sub></div>
+<p>代入后得到：</p>
+<div class="math-display">x<sub>t</sub>=√(α<sub>t</sub>)x<sub>t-1</sub>+√(β<sub>t</sub>)ε<sub>t</sub></div>
+<p>其中：</p>
+<ul>
+<li><span class="math">x<sub>t-1</sub></span>：上一时刻的图像；</li>
+<li><span class="math">x<sub>t</sub></span>：当前时刻的带噪图像；</li>
+<li><span class="math">ε<sub>t</sub>∼N(0,I)</span>：标准高斯噪声；</li>
+<li><span class="math">β<sub>t</sub></span>：当前时间步注入噪声的方差；</li>
+<li><span class="math">√(β<sub>t</sub>)</span>：当前噪声的标准差；</li>
+<li><span class="math">√(α<sub>t</sub>)</span>：保留上一时刻图像信号的系数。</li>
+</ul>
+<h3>3.2 为什么不是直接乘 <span class="math">β<sub>t</sub></span></h3>
+<p>如果标准噪声的方差为 <span class="math">1</span>，那么乘以系数 <span class="math">c</span> 后：</p>
+<div class="math-display">Var(cε)=c<sup>2</sup>Var(ε)=c<sup>2</sup></div>
+<p>若希望注入噪声的方差为 <span class="math">β<sub>t</sub></span>，则需要：</p>
+<div class="math-display">c<sup>2</sup>=β<sub>t</sub></div>
+<p>因此：</p>
+<div class="math-display">c=√(β<sub>t</sub>)</div>
+<p>所以公式中使用的是：</p>
+<div class="math-display">√(β<sub>t</sub>)ε<sub>t</sub></div>
+<p>而不是：</p>
+<div class="math-display">β<sub>t</sub>ε<sub>t</sub></div>
+<p>如果直接写成 <span class="math">β<sub>t</sub>ε<sub>t</sub></span>，实际噪声方差会变成：</p>
+<div class="math-display">β<sub>t</sub><sup>2</sup></div>
+<p>而不是 <span class="math">β<sub>t</sub></span>。</p>
+<h3>3.3 单步噪声的方差</h3>
+<p>第二项为：</p>
+<div class="math-display">√(β<sub>t</sub>)ε<sub>t</sub></div>
+<p>其方差为：</p>
+<div class="math-display">Var(√(β<sub>t</sub>)ε<sub>t</sub>) = (√(β<sub>t</sub>))<sup>2</sup>Var(ε<sub>t</sub>) = β<sub>t</sub></div>
+<p>因此，<span class="math">β<sub>t</sub></span> 表示的是这一步新增噪声的方差，<span class="math">√(β<sub>t</sub>)</span> 是对应的标准差。</p>
+<hr>
+<h2>4. 为什么用 <span class="math">β<sub>t</sub></span> 表示方差</h2>
+<p>使用 <span class="math">β<sub>t</sub></span> 表示每一步噪声方差，并不是单纯为了书写方便，而是由高斯分布参数、方差传播和反向采样共同决定的。</p>
+<h3>4.1 高斯分布本身使用方差作为参数</h3>
+<p>单步转移分布可以写成：</p>
+<div class="math-display">q(x<sub>t</sub>| x<sub>t-1</sub>) = N(√(α<sub>t</sub>)x<sub>t-1</sub>,β<sub>t</sub> I)</div>
+<p>高斯分布的标准形式是：</p>
+<div class="math-display">N(μ,Σ)</div>
+<p>其中第二个参数是协方差矩阵。由于各像素相互独立，协方差矩阵为：</p>
+<div class="math-display">Σ=β<sub>t</sub> I</div>
+<p>所以 <span class="math">β<sub>t</sub></span> 直接就是每一步的噪声方差。</p>
+<p>如果改用标准差 <span class="math">s<sub>t</sub></span>，则需要写成：</p>
+<div class="math-display">q(x<sub>t</sub>| x<sub>t-1</sub>) = N(√(α<sub>t</sub>)x<sub>t-1</sub>,s<sub>t</sub><sup>2</sup>I)</div>
+<p>每一处都需要出现平方，形式更繁琐。</p>
+<h3>4.2 独立随机变量的方差可以直接相加</h3>
+<p>单步过程为：</p>
+<div class="math-display">x<sub>t</sub>=√(α<sub>t</sub>)x<sub>t-1</sub>+√(β<sub>t</sub>)ε<sub>t</sub></div>
+<p>假设 <span class="math">x<sub>t-1</sub></span> 与 <span class="math">ε<sub>t</sub></span> 相互独立，则：</p>
+<div class="math-display">Var(x<sub>t</sub>) = α<sub>t</sub>Var(x<sub>t-1</sub>)+β<sub>t</sub></div>
+<p>这里的关键是：</p>
+<ul>
+<li>独立随机变量相加时，方差直接相加；</li>
+<li>标准差不能直接相加。</li>
+</ul>
+<p>例如，不能把两个标准差直接相加作为最终标准差。</p>
+<h3>4.3 便于计算多步累积噪声</h3>
+<p>定义：</p>
+<div class="math-display">ᾱ<sub>t</sub>=∏<sub>s=1</sub><sup>t</sup>α<sub>s</sub></div>
+<p>多步展开后，累积噪声的方差为：</p>
+<div class="math-display">1-ᾱ<sub>t</sub></div>
+<p>因此，使用方差进行递推可以自然得到最终的噪声方差。</p>
+<h3>4.4 前向过程和反向过程可以使用同一套参数</h3>
+<p>反向采样时，每一步也需要加入随机噪声，其常用方差同样可以表示为 <span class="math">β<sub>t</sub></span>：</p>
+<div class="math-display">x<sub>t-1</sub> = μ<sub>θ</sub>(x<sub>t</sub>,t)+√(β<sub>t</sub>)z</div>
+<p>其中 <span class="math">z∼N(0,I)</span>。</p>
+<p>因此，同一个 <span class="math">β<sub>t</sub></span> 可以用于：</p>
+<ul>
+<li>前向扩散：决定每一步注入多少噪声；</li>
+<li>反向采样：决定每一步恢复时加入多少随机扰动。</li>
+</ul>
+<hr>
+<h2>5. 为什么单步噪声很小，最终仍会破坏原图</h2>
+<p>经典 DDPM 的线性噪声调度通常为：</p>
+<div class="math-display">β<sub>1</sub>=10<sup>-4</sup>,  β<sub>T</sub>=0.02,  T=1000</div>
+<p>第 1 步的噪声标准差为：</p>
+<div class="math-display">√(β<sub>1</sub>)=√(10<sup>-4</sup>)=0.01</div>
+<p>最后一步的噪声标准差约为：</p>
+<div class="math-display">√(β<sub>1000</sub>)=√(0.02)≈ 0.141</div>
+<p>单看每一步，噪声都不大。但是：</p>
+<ol><li>每一步都会加入新的随机噪声；</li><li>每一步都会将原有图像信号乘以 <span class="math">√(α<sub>t</sub>)</span>，使其衰减；</li><li>经过 <span class="math">1000</span> 步后，噪声不断累积，原图信号不断衰减。</li></ol>
+<p>最终有：</p>
+<div class="math-display">ᾱ<sub>T</sub>≈ 4× 10<sup>-5</sup></div>
+<p>因此：</p>
+<div class="math-display">√(ᾱ<sub>T</sub>)≈ 0.0063</div>
+<p>而噪声系数约为：</p>
+<div class="math-display">√(1-ᾱ<sub>T</sub>)≈ 0.99998</div>
+<p>这意味着原始图像信号几乎被压缩到原来的 <span class="math">0.6%</span>，最终 <span class="math">x<sub>T</sub></span> 基本接近标准高斯噪声。</p>
+<p>需要注意，前向过程并不是简单地“擦除”图像，而是把原始图像信息编码到噪声的统计分布中。</p>
+<hr>
+<h2>6. 多步展开与闭式公式</h2>
+<h3>6.1 前两步展开</h3>
+<p>第一步：</p>
+<div class="math-display">x<sub>1</sub>=√(α<sub>1</sub>)x<sub>0</sub>+√(β<sub>1</sub>)ε<sub>1</sub></div>
+<p>第二步：</p>
+<div class="math-display"> x<sub>2</sub> =√(α<sub>2</sub>)x<sub>1</sub>+√(β<sub>2</sub>)ε<sub>2</sub><br> =√(α<sub>2</sub>) (√(α<sub>1</sub>)x<sub>0</sub>+√(β<sub>1</sub>)ε<sub>1</sub>) +√(β<sub>2</sub>)ε<sub>2</sub><br> =√(α<sub>1</sub>α<sub>2</sub>)x<sub>0</sub> +√(α<sub>2</sub>β<sub>1</sub>)ε<sub>1</sub> +√β<sub>2</sub>ε<sub>2</sub> </div>
+<p>可以看到，原图信号的系数变成了：</p>
+<div class="math-display">√(α<sub>1</sub>α<sub>2</sub>)</div>
+<h3>6.2 展开到第 <span class="math">t</span> 步</h3>
+<p>继续代入后，原图信号的系数为：</p>
+<div class="math-display">√(α<sub>1</sub>α<sub>2</sub>…α<sub>t</sub>)</div>
+<p>定义累计乘积：</p>
+<div class="math-display">ᾱ<sub>t</sub>=∏<sub>s=1</sub><sup>t</sup>α<sub>s</sub></div>
+<p>于是原图信号项为：</p>
+<div class="math-display">√(ᾱ<sub>t</sub>)x<sub>0</sub></div>
+<p>所有历史噪声项可以写成：</p>
+<div class="math-display">Σ<sub>s=1</sub><sup>t</sup> √(β<sub>s</sub>∏<sub>r=s+1</sub><sup>t</sup>α<sub>r</sub>) ε<sub>s</sub></div>
+<p>其中当 <span class="math">s=t</span> 时，空乘积等于 <span class="math">1</span>。</p>
+<h3>6.3 合并历史噪声</h3>
+<p>由于每个 <span class="math">ε<sub>s</sub></span> 都是独立的标准高斯噪声，它们的加权和仍然是高斯分布。</p>
+<p>该噪声项的方差为：</p>
+<div class="math-display">Σ<sub>s=1</sub><sup>t</sup> β<sub>s</sub>∏<sub>r=s+1</sub><sup>t</sup>α<sub>r</sub></div>
+<p>利用：</p>
+<div class="math-display">β<sub>s</sub>=1-α<sub>s</sub></div>
+<p>可以证明：</p>
+<div class="math-display">Σ<sub>s=1</sub><sup>t</sup> β<sub>s</sub>∏<sub>r=s+1</sub><sup>t</sup>α<sub>r</sub> = 1-∏<sub>s=1</sub><sup>t</sup>α<sub>s</sub> = 1-ᾱ<sub>t</sub></div>
+<p>因此，所有历史噪声可以合并为一个标准高斯噪声 <span class="math">ε</span>：</p>
+<div class="math-display">√(1-ᾱ<sub>t</sub>)ε</div>
+<p>最终得到 DDPM 最重要的闭式公式：</p>
+<div class="math-display"><span class="box"> x<sub>t</sub>=√(ᾱ<sub>t</sub>)x<sub>0</sub>+√(1-ᾱ<sub>t</sub>)ε </span></div>
+<hr>
+<h2>7. <span class="math">1-ᾱ<sub>t</sub></span> 与每一步方差的关系</h2>
+<p>因为：</p>
+<div class="math-display">α<sub>s</sub>=1-β<sub>s</sub></div>
+<p>所以：</p>
+<div class="math-display">ᾱ<sub>t</sub> = ∏<sub>s=1</sub><sup>t</sup>α<sub>s</sub> = ∏<sub>s=1</sub><sup>t</sup>(1-β<sub>s</sub>)</div>
+<p>因此：</p>
+<div class="math-display">1-ᾱ<sub>t</sub> = 1-∏<sub>s=1</sub><sup>t</sup>(1-β<sub>s</sub>)</div>
+<p>这说明：</p>
+<ul>
+<li><span class="math">1-ᾱ<sub>t</sub></span> 依赖前 <span class="math">t</span> 步中每一步的 <span class="math">β<sub>s</sub></span>；</li>
+<li>但它不是简单地把所有 <span class="math">β<sub>s</sub></span> 相加；</li>
+<li>前面的噪声会被后续的 <span class="math">α<sub>s</sub></span> 衰减，因此必须通过乘积和递推计算。</li>
+</ul>
+<h3>方差递推验证</h3>
+<p>令：</p>
+<div class="math-display">V<sub>t</sub>=1-ᾱ<sub>t</sub></div>
+<p>由于：</p>
+<div class="math-display">ᾱ<sub>t</sub>=α<sub>t</sub>ᾱ<sub>t-1</sub></div>
+<p>所以：</p>
+<div class="math-display"> V<sub>t</sub> =1-α<sub>t</sub>ᾱ<sub>t-1</sub><br> =1-α<sub>t</sub>(1-V<sub>t-1</sub>)<br> =1-α<sub>t</sub>+α<sub>t</sub>V<sub>t-1</sub><br> =β<sub>t</sub>+α<sub>t</sub>V<sub>t-1</sub> </div>
+<p>这与单步方差传播公式一致：</p>
+<div class="math-display">Var(x<sub>t</sub>) = α<sub>t</sub>Var(x<sub>t-1</sub>)+β<sub>t</sub></div>
+<p>初始时：</p>
+<div class="math-display">V<sub>0</sub>=0</div>
+<p>最终得到：</p>
+<div class="math-display">V<sub>t</sub>=1-ᾱ<sub>t</sub></div>
+<hr>
+<h2>8. 闭式公式是否意味着不需要前面的方差</h2>
+<p>不是。</p>
+<p>闭式公式的作用是：</p>
+<blockquote>不需要真的依次执行 <span class="math">x<sub>0</sub>→ x<sub>1</sub>→…→ x<sub>t</sub></span> 的加噪过程，可以直接计算任意 <span class="math">t</span> 对应的 <span class="math">x<sub>t</sub></span>。</blockquote>
+<p>但是，<span class="math">ᾱ<sub>t</sub></span> 仍然由前面所有时间步的 <span class="math">β<sub>s</sub></span> 累积得到：</p>
+<div class="math-display">ᾱ<sub>t</sub>=∏<sub>s=1</sub><sup>t</sup>(1-β<sub>s</sub>)</div>
+<p>实际实现中，通常会提前计算并保存所有时间步的：</p>
+<div class="math-display">β<sub>t</sub>,  α<sub>t</sub>,  ᾱ<sub>t</sub></div>
+<p>训练时只需要根据随机采样的 <span class="math">t</span> 查表，不需要每次重新循环计算。</p>
+<hr>
+<h2>9. 每一步的 <span class="math">β<sub>t</sub></span> 是数组吗</h2>
+<p>是的。</p>
+<p>如果总时间步数为 <span class="math">T=1000</span>，那么：</p>
+<pre><code class="lang-python">betas = torch.linspace(1e-4, 0.02, T)</code></pre>
+<p>得到的是一个长度为 <span class="math">T</span> 的一维张量：</p>
+<div class="math-display">β=[β<sub>1</sub>,β<sub>2</sub>,…,β<sub>T</sub>]</div>
+<p>形状为：</p>
+<pre><code class="lang-python">torch.Size([1000])</code></pre>
+<p>其中：</p>
+<ul>
+<li><code>betas[0]</code> 对应第 1 个时间步；</li>
+<li><code>betas[1]</code> 对应第 2 个时间步；</li>
+<li>……</li>
+<li><code>betas[999]</code> 对应第 1000 个时间步。</li>
+</ul>
+<p>后续的 <code>alphas</code>、<code>alphas_cumprod</code> 等也都是长度为 <span class="math">T</span> 的一维数组。</p>
+<hr>
+<h2>10. 噪声图像是否服从高斯分布</h2>
+<p>需要区分“条件分布”和“边缘分布”。</p>
+<h3>10.1 给定上一时刻图像时</h3>
+<p>给定 <span class="math">x<sub>t-1</sub></span>：</p>
+<div class="math-display">q(x<sub>t</sub>| x<sub>t-1</sub>) = N(√(α<sub>t</sub>)x<sub>t-1</sub>,β<sub>t</sub>I)</div>
+<p>因此，<span class="math">x<sub>t</sub></span> 服从高斯分布。</p>
+<h3>10.2 给定原始图像时</h3>
+<p>给定 <span class="math">x<sub>0</sub></span>：</p>
+<div class="math-display">q(x<sub>t</sub>| x<sub>0</sub>) = N( √(ᾱ<sub>t</sub>)x<sub>0</sub>, (1-ᾱ<sub>t</sub>)I )</div>
+<p>因此，固定原始图像后，<span class="math">x<sub>t</sub></span> 仍然服从高斯分布。</p>
+<h3>10.3 对整个数据集而言</h3>
+<p>如果 <span class="math">x<sub>0</sub></span> 来自真实图像数据集，而真实图像本身通常不是高斯分布，那么：</p>
+<div class="math-display">q(x<sub>t</sub>)=∫ q(x<sub>t</sub>| x<sub>0</sub>)q(x<sub>0</sub>) dx<sub>0</sub></div>
+<p>这是许多高斯分布的混合，通常不再是一个简单的高斯分布。</p>
+<p>当 <span class="math">t</span> 很大时：</p>
+<div class="math-display">ᾱ<sub>t</sub>→ 0,  1-ᾱ<sub>t</sub>→ 1</div>
+<p>此时：</p>
+<div class="math-display">x<sub>t</sub>≈ε∼N(0,I)</div>
+<p>所以最终的边缘分布会接近标准高斯分布。</p>
+<hr>
+<h2>11. 训练阶段做什么</h2>
+<p>训练阶段只使用前向加噪和去噪网络，不执行完整的反向采样。</p>
+<h3>11.1 训练流程</h3>
+<p>对于一张干净图像 <span class="math">x<sub>0</sub></span>：</p>
+<ol><li>随机采样时间步 <span class="math">t</span>；</li><li>采样标准高斯噪声 <span class="math">ε</span>；</li><li>使用闭式公式计算 <span class="math">x<sub>t</sub></span>；</li><li>将 <span class="math">x<sub>t</sub></span> 和 <span class="math">t</span> 输入 U-Net；</li><li>U-Net 预测噪声 <span class="math">ε̂<sub>θ</sub></span>；</li><li>计算预测噪声与真实噪声之间的损失；</li><li>反向传播并更新 U-Net 参数。</li></ol>
+<p>核心损失通常为：</p>
+<div class="math-display">L(θ) = E<sub>x<sub>0</sub>,t,ε</sub> [ |ε-ε̂<sub>θ</sub>(x<sub>t</sub>,t)|<sub>2</sub><sup>2</sup> ]</div>
+<h3>11.2 哪些模块需要训练</h3>
+<ul>
+<li><strong>噪声调度 Noise Schedule</strong>：通常是预先设计的超参数，无可学习参数，不训练。</li>
+<li><strong>前向扩散 Forward Process</strong>：固定数学变换，无可学习参数，不训练。</li>
+<li><strong>去噪网络 U-Net</strong>：唯一主要需要训练的模块。</li>
+<li><strong>反向过程 Reverse Process</strong>：训练阶段通常不执行，其更新公式本身也不是可学习参数。</li>
+</ul>
+<h3>11.3 为什么训练时不需要循环 1000 次</h3>
+<p>训练时，每个样本只随机选择一个时间步 <span class="math">t</span>，然后通过闭式公式直接得到 <span class="math">x<sub>t</sub></span>。</p>
+<p>因此，不需要从 <span class="math">x<sub>0</sub></span> 逐步计算到 <span class="math">x<sub>t</sub></span>，也不需要遍历全部 <span class="math">1∼ T</span>。</p>
+<hr>
+<h2>12. 反向采样阶段做什么</h2>
+<p>反向采样从纯噪声 <span class="math">x<sub>T</sub></span> 开始：</p>
+<div class="math-display">x<sub>T</sub>∼N(0,I)</div>
+<p>然后按照：</p>
+<div class="math-display">t=T,T-1,…,1</div>
+<p>逐步去噪。</p>
+<p>每一步都需要调用一次 U-Net 预测噪声：</p>
+<div class="math-display">ε̂<sub>θ</sub>=ε<sub>θ</sub>(x<sub>t</sub>,t)</div>
+<p>常用的反向更新形式为：</p>
+<div class="math-display">x<sub>t-1</sub> = (1)/(√(α<sub>t</sub>)) ( x<sub>t</sub>-(1-α<sub>t</sub>)/(√(1-ᾱ<sub>t</sub>)) ε̂<sub>θ</sub> ) + σ<sub>t</sub> z</div>
+<p>其中：</p>
+<ul>
+<li><span class="math">z∼N(0,I)</span>；</li>
+<li><span class="math">σ<sub>t</sub></span> 是反向采样时的噪声标准差；</li>
+<li>当 <span class="math">t=1</span> 时，通常不再加入随机噪声。</li>
+</ul>
+<p>如果使用原始 DDPM 的方差设置，可以取：</p>
+<div class="math-display">σ<sub>t</sub><sup>2</sup>=β<sub>t</sub></div>
+<p>此时随机项为：</p>
+<div class="math-display">√(β<sub>t</sub>)z</div>
+<h3>12.1 训练与采样的区别</h3>
+<table><thead><tr><th>阶段</th><th>是否遍历全部时间步</th><th>是否调用 U-Net</th><th>是否执行反向更新</th></tr></thead><tbody><tr><td>训练</td><td>否，随机采样单个 <span class="math">t</span></td><td>是，一次</td><td>否</td></tr><tr><td>反向采样</td><td>是，从 <span class="math">T</span> 递减到 <span class="math">1</span></td><td>是，每一步一次</td><td>是</td></tr></tbody></table>
+<p>加速采样方法，如 DDIM、DPM-Solver，可以减少实际采样步数，不需要一定执行满 <span class="math">T=1000</span> 步。</p>
+<hr>
+<h2>13. 噪声调度的代码实现</h2>
+<pre><code class="lang-python">import torch
+
+T = 1000
+
+# 1. 每一步的噪声方差
+betas = torch.linspace(1e-4, 0.02, T)
+
+# 2. 每一步保留原图信号的比例
+alphas = 1.0 - betas
+
+# 3. 累计乘积：
+# alphas_cumprod[t] = α_1 × α_2 × ... × α_{t+1}
+alphas_cumprod = torch.cumprod(alphas, dim=0)
+
+# 4. 原图信号系数
+sqrt_alphas_cumprod = torch.sqrt(alphas_cumprod)
+
+# 5. 累积噪声的标准差
+sqrt_one_minus_alphas_cumprod = torch.sqrt(
+    1.0 - alphas_cumprod
+)</code></pre>
+<p>各变量对应关系如下：</p>
+<table><thead><tr><th>代码变量</th><th>数学符号</th><th>含义</th></tr></thead><tbody><tr><td><code>betas</code></td><td><span class="math">β<sub>t</sub></span></td><td>每一步新增噪声的方差</td></tr><tr><td><code>alphas</code></td><td><span class="math">α<sub>t</sub>=1-β<sub>t</sub></span></td><td>每一步保留的信号比例</td></tr><tr><td><code>alphas_cumprod</code></td><td><span class="math">ᾱ<sub>t</sub></span></td><td>从第 1 步到第 <span class="math">t</span> 步的累计乘积</td></tr><tr><td><code>sqrt_alphas_cumprod</code></td><td><span class="math">√(ᾱ<sub>t</sub>)</span></td><td>原图信号系数</td></tr><tr><td><code>sqrt_one_minus_alphas_cumprod</code></td><td><span class="math">√(1-ᾱ<sub>t</sub>)</span></td><td>累积噪声标准差</td></tr></tbody></table>
+<p>注意：代码中的数组下标从 <span class="math">0</span> 开始，而数学公式通常从 <span class="math">1</span> 开始。因此：</p>
+<pre><code class="lang-python">betas[0]</code></pre>
+<p>对应数学中的：</p>
+<div class="math-display">β<sub>1</sub></div>
+<hr>
+<h2>14. 批量时间步与广播机制</h2>
+<p>假设一个批次中有 <span class="math">B=4</span> 张图像：</p>
+<pre><code class="lang-python">x0.shape = [4, 3, 32, 32]
+t.shape = [4]</code></pre>
+<p>其中：</p>
+<ul>
+<li><code>4</code> 是批次大小；</li>
+<li><code>3</code> 是通道数；</li>
+<li><code>32, 32</code> 是图像高度和宽度；</li>
+<li><code>t</code> 中每个元素对应一张图像的时间步。</li>
+</ul>
+<p>例如：</p>
+<pre><code class="lang-python">t = torch.tensor([10, 250, 600, 999])</code></pre>
+<p>表示：</p>
+<ul>
+<li>第 1 张图使用 <span class="math">t=10</span>；</li>
+<li>第 2 张图使用 <span class="math">t=250</span>；</li>
+<li>第 3 张图使用 <span class="math">t=600</span>；</li>
+<li>第 4 张图使用 <span class="math">t=999</span>。</li>
+</ul>
+<p>需要从预计算数组中取出：</p>
+<div class="math-display">√(ᾱ<sub>10</sub>), √(ᾱ<sub>250</sub>), √(ᾱ<sub>600</sub>), √(ᾱ<sub>999</sub>)</div>
+<p>以及对应的：</p>
+<div class="math-display">√(1-ᾱ<sub>10</sub>), √(1-ᾱ<sub>250</sub>), √(1-ᾱ<sub>600</sub>), √(1-ᾱ<sub>999</sub>)</div>
+<p>直接索引后，系数形状为：</p>
+<pre><code class="lang-python">[4]</code></pre>
+<p>而图像形状为：</p>
+<pre><code class="lang-python">[4, 3, 32, 32]</code></pre>
+<p>二者不能直接逐元素相乘，因此需要把系数扩展为：</p>
+<pre><code class="lang-python">[4, 1, 1, 1]</code></pre>
+<p>这样才能通过广播机制，让每张图像使用自己对应的时间步系数。</p>
+<hr>
+<h2>15. <code>q_sample</code> 函数详解</h2>
+<pre><code class="lang-python">def q_sample(x0, t, noise):
+    sqrt_alpha_bar = extract(
+        sqrt_alphas_cumprod, t, x0.shape
+    )
+
+    sqrt_one_minus_alpha_bar = extract(
+        sqrt_one_minus_alphas_cumprod, t, x0.shape
+    )
+
+    return (
+        sqrt_alpha_bar * x0
+        + sqrt_one_minus_alpha_bar * noise
+    )</code></pre>
+<p>该函数实现：</p>
+<div class="math-display">x<sub>t</sub>=√(ᾱ<sub>t</sub>)x<sub>0</sub>+√(1-ᾱ<sub>t</sub>)ε</div>
+<h3>参数说明</h3>
+<ul>
+<li><code>x0</code>：原始干净图像；</li>
+<li><code>t</code>：每个样本对应的时间步；</li>
+<li><code>noise</code>：与 <code>x0</code> 形状相同的标准高斯噪声。</li>
+</ul>
+<h3>执行过程</h3>
+<ol><li>根据 <code>t</code> 从 <code>sqrt_alphas_cumprod</code> 中取出 <span class="math">√(ᾱ<sub>t</sub>)</span>；</li><li>根据 <code>t</code> 从 <code>sqrt_one_minus_alphas_cumprod</code> 中取出 <span class="math">√(1-ᾱ<sub>t</sub>)</span>；</li><li>将系数扩展为与图像兼容的形状；</li><li>计算原图信号项；</li><li>计算噪声项；</li><li>两项相加得到 <span class="math">x<sub>t</sub></span>。</li></ol>
+<p>最终，第 <span class="math">i</span> 张图像满足：</p>
+<div class="math-display">x<sub>t<sub>i</sub></sub> = √(ᾱ<sub>t<sub>i</sub></sub>)x<sub>0,i</sub> + √(1-ᾱ<sub>t<sub>i</sub></sub>)ε<sub>i</sub></div>
+<hr>
+<h2>16. 整体逻辑链</h2>
+<pre><code class="lang-text">定义每一步噪声方差 β_t
+        ↓
+计算 α_t = 1 - β_t
+        ↓
+计算累计乘积 ᾱ_t = ∏ α_s
+        ↓
+计算 √ᾱ_t 和 √(1-ᾱ_t)
+        ↓
+随机采样时间步 t 和噪声 ε
+        ↓
+直接计算 x_t = √ᾱ_t x_0 + √(1-ᾱ_t) ε
+        ↓
+U-Net 预测噪声 ε_θ(x_t, t)
+        ↓
+计算损失并训练 U-Net
+        ↓
+采样时从 x_T 开始反向逐步去噪</code></pre>
+<hr>
+<h2>17. 关键结论速记</h2>
+<ol><li><span class="math">β<sub>t</sub></span> 是第 <span class="math">t</span> 步新增噪声的方差。</li><li><span class="math">√(β<sub>t</sub>)</span> 是该噪声的标准差。</li><li><span class="math">α<sub>t</sub>=1-β<sub>t</sub></span> 是该步保留原图信号的比例。</li><li><span class="math">ᾱ<sub>t</sub>=∏<sub>s=1</sub><sup>t</sup>α<sub>s</sub></span> 是到第 <span class="math">t</span> 步为止的累计信号保留比例。</li><li>累积噪声方差为 <span class="math">1-ᾱ<sub>t</sub></span>，累积噪声标准差为 <span class="math">√(1-ᾱ<sub>t</sub>)</span>。</li><li>闭式公式：</li><li class="math-block">   x<sub>t</sub>=√(ᾱ<sub>t</sub>)x<sub>0</sub>+√(1-ᾱ<sub>t</sub>)ε</li><li>闭式公式省去的是逐步加噪的计算过程，但没有省去前面所有 <span class="math">β<sub>s</sub></span> 的累积结果。</li><li>训练时随机采样单个 <span class="math">t</span>，只进行一次 U-Net 前向计算，不执行反向采样。</li><li>反向采样时从 <span class="math">x<sub>T</sub></span> 逐步回到 <span class="math">x<sub>0</sub></span>，每一步都调用 U-Net。</li><li>噪声调度、前向公式和反向更新公式本身通常没有可学习参数，主要训练对象是 U-Net。</li><li>批量训练时，每张图像可以对应不同时间步，需要通过索引和广播分别计算。</li><li>固定 <span class="math">x<sub>0</sub></span> 时，<span class="math">x<sub>t</sub></span> 服从高斯分布；对整个数据集而言，<span class="math">x<sub>t</sub></span> 的边缘分布通常不是高斯分布。</li></ol>
+<blockquote>（注：部分内容由豆包 AI 生成）</blockquote>
+<footer>归档说明：2026-12-28，依据原 Markdown 忠实迁移；公式以可读静态文本呈现，未使用外部脚本。</footer>
+</main></body></html>
