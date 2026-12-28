@@ -1,5 +1,28 @@
 [
   {
+    "id": "2026-12-28-ddpm-diffusion-mechanism",
+    "title": "Diffusion：从模型结构到训练与生成的完整机制",
+    "category": "深度学习",
+    "tags": [
+      "Diffusion",
+      "DDPM",
+      "扩散模型",
+      "生成模型",
+      "U-Net",
+      "Forward Diffusion",
+      "Reverse Diffusion",
+      "噪声预测",
+      "时间嵌入",
+      "残差块",
+      "Attention",
+      "训练机制",
+      "图像生成"
+    ],
+    "summary": "以经典 DDPM 和标准 U-Net 噪声预测框架为主线，讲解正向加噪、累计加噪公式、U-Net 的时间嵌入与残差/注意力/跳跃连接、噪声预测训练目标，以及反向高斯采样和完整训练生成生命周期。",
+    "date": "2026-12-28",
+    "path": "pages/computer-science/deep-learning/2026-12-28-ddpm-diffusion-mechanism.html"
+  },
+  {
     "id": "2026-12-23-instinct",
     "title": "Instinct：本能、直觉与行为机制的词汇网络",
     "category": "英语单词学习",
