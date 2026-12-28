@@ -278,7 +278,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 
 <h3>6.2 引入 q 并使用 Jensen 不等式</h3>
 <p>在积分中乘上并除以 q(\(x_{1:T}\)|\(x_{0}\))：</p>
-<div class="equation eq-left">\[\begin{gathered}p_{\theta}(x_{0}) \\ = \int q(x_{1:T}|x_{0}) \cdot [p_{\theta}(x_{0:T}) / q(x_{1:T}|x_{0})] dx_{1:T} \\ = \mathbb{E}_{q(x1:T}|x_{0})[p_{\theta}(x_{0:T}) / q(x_{1:T}|x_{0})]\end{gathered}\]</div>
+<div class="equation eq-left">\[\begin{gathered}p_{\theta}(x_{0}) \\ = \int q(x_{1:T}|x_{0}) \cdot [p_{\theta}(x_{0:T}) / q(x_{1:T}|x_{0})] dx_{1:T} \\ = \mathbb{E}_{q(x_{1:T}|x_0)}[p_{\theta}(x_{0:T}) / q(x_{1:T}|x_{0})]\end{gathered}\]</div>
 <p>对数函数 log 是凹函数，Jensen 不等式给出 log E[Y] ≥ E[log Y]。令 Y=\(p_{\theta}\)(\(x_{0:T}\))/q(\(x_{1:T}\)|\(x_{0}\))，得到：</p>
 <div class="equation major">\[\log p_{\theta}(x_{0}) \ge \mathbb{E}_{q}[ \log p_{\theta}(x_{0:T}) - \log q(x_{1:T}|x_{0}) ]\]</div>
 <p>右侧称为 evidence lower bound，简称 ELBO（证据下界）。最大化这个下界，可以间接提高对数似然。</p>
@@ -395,7 +395,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>真实后验与模型分布都是高斯。设：</p>
 <div class="equation">\[q = \mathcal{N}(\tilde{\mu}_{t}, \tilde{\beta}_{t}I)\text{，} p_{\theta} = \mathcal{N}(\mu_{\theta}, \sigma_{t}^{2}I)\]</div>
 <p>两个 d 维高斯分布的 KL 散度为：</p>
-<div class="equation eq-left">\[\begin{gathered}D_{KL}(\mathcal{N}(m_{1},S_{1})\Vert N(m_{2},S_{2})) \\ = \frac{1}{2}[ \operatorname{tr}(S_{2}^{-1}S_{1}) + (m_{2}-m_{1})^{T}S_{2}^{-1}(m_{2}-m_{1}) - d + \log(|S_{2}|/|S_{1}|) ]\end{gathered}\]</div>
+<div class="equation eq-left">\[\begin{gathered}D_{KL}(\mathcal{N}(m_{1},S_{1})\Vert \mathcal{N}(m_{2},S_{2})) \\ = \frac{1}{2}[ \operatorname{tr}(S_{2}^{-1}S_{1}) + (m_{2}-m_{1})^{T}S_{2}^{-1}(m_{2}-m_{1}) - d + \log(|S_{2}|/|S_{1}|) ]\end{gathered}\]</div>
 <p>在这里，模型方差 \(\sigma_{t}^{2}\)I 是固定的或单独参数化的。对于优化均值网络 θ 的部分，trace、log-determinant 等项不含 \(\mu_{\theta}\)；真正依赖 \(\mu_{\theta}\) 的项是：</p>
 <div class="equation">\[L_{t-1} = 1/(2\sigma_{t}^{2}) \cdot \mathbb{E}[ \lVert \tilde{\mu}_{t}-\mu_{\theta} \rVert^{2} ] + \text{与均值无关的常数}\]</div>
 <p>把第 8.2 节和第 8.3 节的均值分别代入：</p>
@@ -543,8 +543,8 @@ def q_sample(x0, t, noise):
 <p>时间嵌入被加到特征图时，形状通常从 [B,C] reshape 成 [B,C,1,1]，再沿空间维广播。这样同一个残差块能够根据时间步改变特征处理。</p>
 
 <h3>10.5 Attention：远距离位置的信息交互</h3>
-<p>卷积主要聚合局部邻域的信息；自注意力则让不同空间位置直接计算相关性。把特征图展平为 token 序列 X^{\\prime}∈R^(B×HW×C)，生成：</p>
-<div class="equation">\[Q=X^{\\prime}WQ\text{，} K=X^{\\prime}WK\text{，} V=X^{\\prime}WV\]</div>
+<p>卷积主要聚合局部邻域的信息；自注意力则让不同空间位置直接计算相关性。把特征图展平为 token 序列 X^{\prime}∈R^(B×HW×C)，生成：</p>
+<div class="equation">\[Q=X^{\prime}WQ\text{，} K=X^{\prime}WK\text{，} V=X^{\prime}WV\]</div>
 <div class="equation major">\[Attention(Q,K,V)=\operatorname{Softmax}(QK^{T}/\sqrt{d})V\]</div>
 <p>Q 表示当前位置要查询什么，K 表示各位置提供什么匹配线索，V 是被加权汇总的内容。注意力可补足纯局部卷积对全局结构关系建模的不足。高分辨率下全注意力的计算和内存开销较高，因此通常只在合适的尺度使用，或采用更高效的变体。</p>
 

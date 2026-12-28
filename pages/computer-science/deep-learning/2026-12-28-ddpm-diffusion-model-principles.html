@@ -116,9 +116,9 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>例如，不能把两个标准差直接相加作为最终标准差。</p>
 <h3>4.3 便于计算多步累积噪声</h3>
 <p>定义：</p>
-<div class="math-display">\[\bar{\\alpha}_{t}=\prod_{s=1}^{t}\alpha_{s}\]</div>
+<div class="math-display">\[\bar{\alpha}_{t}=\prod_{s=1}^{t}\alpha_{s}\]</div>
 <p>多步展开后，累积噪声的方差为：</p>
-<div class="math-display">\[1-\bar{\\alpha}_{t}\]</div>
+<div class="math-display">\[1-\bar{\alpha}_{t}\]</div>
 <p>因此，使用方差进行递推可以自然得到最终的噪声方差。</p>
 <h3>4.4 前向过程和反向过程可以使用同一套参数</h3>
 <p>反向采样时，每一步也需要加入随机噪声，其常用方差同样可以表示为 \(\beta_{t}\)：</p>
@@ -140,11 +140,11 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>单看每一步，噪声都不大。但是：</p>
 <ol><li>每一步都会加入新的随机噪声；</li><li>每一步都会将原有图像信号乘以 \(\sqrt{\alpha_{t}}\)，使其衰减；</li><li>经过 \(1000\) 步后，噪声不断累积，原图信号不断衰减。</li></ol>
 <p>最终有：</p>
-<div class="math-display">\[\bar{\\alpha}_{T}\approx 4\times 10^{-5}\]</div>
+<div class="math-display">\[\bar{\alpha}_{T}\approx 4\times 10^{-5}\]</div>
 <p>因此：</p>
-<div class="math-display">\[\sqrt{\bar{\\alpha}_{T}}\approx 0.0063\]</div>
+<div class="math-display">\[\sqrt{\bar{\alpha}_{T}}\approx 0.0063\]</div>
 <p>而噪声系数约为：</p>
-<div class="math-display">\[\sqrt{1-\bar{\\alpha}_{T}}\approx 0.99998\]</div>
+<div class="math-display">\[\sqrt{1-\bar{\alpha}_{T}}\approx 0.99998\]</div>
 <p>这意味着原始图像信号几乎被压缩到原来的 \(0.6%\)，最终 \(x_{T}\) 基本接近标准高斯噪声。</p>
 <p>需要注意，前向过程并不是简单地“擦除”图像，而是把原始图像信息编码到噪声的统计分布中。</p>
 <hr>
@@ -160,9 +160,9 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>继续代入后，原图信号的系数为：</p>
 <div class="math-display">\[\sqrt{\alpha_{1}\alpha_{2}\ldots\alpha_{t}}\]</div>
 <p>定义累计乘积：</p>
-<div class="math-display">\[\bar{\\alpha}_{t}=\prod_{s=1}^{t}\alpha_{s}\]</div>
+<div class="math-display">\[\bar{\alpha}_{t}=\prod_{s=1}^{t}\alpha_{s}\]</div>
 <p>于是原图信号项为：</p>
-<div class="math-display">\[\sqrt{\bar{\\alpha}_{t}}x_{0}\]</div>
+<div class="math-display">\[\sqrt{\bar{\alpha}_{t}}x_{0}\]</div>
 <p>所有历史噪声项可以写成：</p>
 <div class="math-display">\[\sum_{s=1}^{t} \sqrt{\beta_{s}\prod_{r=s+1}^{t}\alpha_{r}} \epsilon_{s}\]</div>
 <p>其中当 \(s=t\) 时，空乘积等于 \(1\)。</p>
@@ -173,47 +173,47 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>利用：</p>
 <div class="math-display">\[\beta_{s}=1-\alpha_{s}\]</div>
 <p>可以证明：</p>
-<div class="math-display">\[\sum_{s=1}^{t} \beta_{s}\prod_{r=s+1}^{t}\alpha_{r} = 1-\prod_{s=1}^{t}\alpha_{s} = 1-\bar{\\alpha}_{t}\]</div>
+<div class="math-display">\[\sum_{s=1}^{t} \beta_{s}\prod_{r=s+1}^{t}\alpha_{r} = 1-\prod_{s=1}^{t}\alpha_{s} = 1-\bar{\alpha}_{t}\]</div>
 <p>因此，所有历史噪声可以合并为一个标准高斯噪声 \(\epsilon\)：</p>
-<div class="math-display">\[\sqrt{1-\bar{\\alpha}_{t}}\epsilon\]</div>
+<div class="math-display">\[\sqrt{1-\bar{\alpha}_{t}}\epsilon\]</div>
 <p>最终得到 DDPM 最重要的闭式公式：</p>
-<div class="math-display">\[x_{t}=\sqrt{\bar{\\alpha}_{t}}x_{0}+\sqrt{1-\bar{\\alpha}_{t}}\epsilon\]</div>
+<div class="math-display">\[x_{t}=\sqrt{\bar{\alpha}_{t}}x_{0}+\sqrt{1-\bar{\alpha}_{t}}\epsilon\]</div>
 <hr>
-<h2>7. \(1-\bar{\\alpha}_{t}\) 与每一步方差的关系</h2>
+<h2>7. \(1-\bar{\alpha}_{t}\) 与每一步方差的关系</h2>
 <p>因为：</p>
 <div class="math-display">\[\alpha_{s}=1-\beta_{s}\]</div>
 <p>所以：</p>
-<div class="math-display">\[\bar{\\alpha}_{t} = \prod_{s=1}^{t}\alpha_{s} = \prod_{s=1}^{t}(1-\beta_{s})\]</div>
+<div class="math-display">\[\bar{\alpha}_{t} = \prod_{s=1}^{t}\alpha_{s} = \prod_{s=1}^{t}(1-\beta_{s})\]</div>
 <p>因此：</p>
-<div class="math-display">\[1-\bar{\\alpha}_{t} = 1-\prod_{s=1}^{t}(1-\beta_{s})\]</div>
+<div class="math-display">\[1-\bar{\alpha}_{t} = 1-\prod_{s=1}^{t}(1-\beta_{s})\]</div>
 <p>这说明：</p>
 <ul>
-<li>\(1-\bar{\\alpha}_{t}\) 依赖前 \(t\) 步中每一步的 \(\beta_{s}\)；</li>
+<li>\(1-\bar{\alpha}_{t}\) 依赖前 \(t\) 步中每一步的 \(\beta_{s}\)；</li>
 <li>但它不是简单地把所有 \(\beta_{s}\) 相加；</li>
 <li>前面的噪声会被后续的 \(\alpha_{s}\) 衰减，因此必须通过乘积和递推计算。</li>
 </ul>
 <h3>方差递推验证</h3>
 <p>令：</p>
-<div class="math-display">\[V_{t}=1-\bar{\\alpha}_{t}\]</div>
+<div class="math-display">\[V_{t}=1-\bar{\alpha}_{t}\]</div>
 <p>由于：</p>
-<div class="math-display">\[\bar{\\alpha}_{t}=\alpha_{t}\bar{\\alpha}_{t-1}\]</div>
+<div class="math-display">\[\bar{\alpha}_{t}=\alpha_{t}\bar{\alpha}_{t-1}\]</div>
 <p>所以：</p>
-<div class="math-display">\[\begin{gathered}V_{t} =1-\alpha_{t}\bar{\\alpha}_{t-1} \\ =1-\alpha_{t}(1-V_{t-1}) \\ =1-\alpha_{t}+\alpha_{t}V_{t-1} \\ =\beta_{t}+\alpha_{t}V_{t-1}\end{gathered}\]</div>
+<div class="math-display">\[\begin{gathered}V_{t} =1-\alpha_{t}\bar{\alpha}_{t-1} \\ =1-\alpha_{t}(1-V_{t-1}) \\ =1-\alpha_{t}+\alpha_{t}V_{t-1} \\ =\beta_{t}+\alpha_{t}V_{t-1}\end{gathered}\]</div>
 <p>这与单步方差传播公式一致：</p>
 <div class="math-display">\[\operatorname{Var}(x_{t}) = \alpha_{t}\operatorname{Var}(x_{t-1})+\beta_{t}\]</div>
 <p>初始时：</p>
 <div class="math-display">\[V_{0}=0\]</div>
 <p>最终得到：</p>
-<div class="math-display">\[V_{t}=1-\bar{\\alpha}_{t}\]</div>
+<div class="math-display">\[V_{t}=1-\bar{\alpha}_{t}\]</div>
 <hr>
 <h2>8. 闭式公式是否意味着不需要前面的方差</h2>
 <p>不是。</p>
 <p>闭式公式的作用是：</p>
 <blockquote>不需要真的依次执行 \(x_{0}\to x_{1}\to\ldots\to x_{t}\) 的加噪过程，可以直接计算任意 \(t\) 对应的 \(x_{t}\)。</blockquote>
-<p>但是，\(\bar{\\alpha}_{t}\) 仍然由前面所有时间步的 \(\beta_{s}\) 累积得到：</p>
-<div class="math-display">\[\bar{\\alpha}_{t}=\prod_{s=1}^{t}(1-\beta_{s})\]</div>
+<p>但是，\(\bar{\alpha}_{t}\) 仍然由前面所有时间步的 \(\beta_{s}\) 累积得到：</p>
+<div class="math-display">\[\bar{\alpha}_{t}=\prod_{s=1}^{t}(1-\beta_{s})\]</div>
 <p>实际实现中，通常会提前计算并保存所有时间步的：</p>
-<div class="math-display">\[\beta_{t}, \alpha_{t}, \bar{\\alpha}_{t}\]</div>
+<div class="math-display">\[\beta_{t}, \alpha_{t}, \bar{\alpha}_{t}\]</div>
 <p>训练时只需要根据随机采样的 \(t\) 查表，不需要每次重新循环计算。</p>
 <hr>
 <h2>9. 每一步的 \(\beta_{t}\) 是数组吗</h2>
@@ -241,14 +241,14 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>因此，\(x_{t}\) 服从高斯分布。</p>
 <h3>10.2 给定原始图像时</h3>
 <p>给定 \(x_{0}\)：</p>
-<div class="math-display">\[q(x_{t}| x_{0}) = \mathcal{N}( \sqrt{\bar{\\alpha}_{t}}x_{0}, (1-\bar{\\alpha}_{t})I )\]</div>
+<div class="math-display">\[q(x_{t}| x_{0}) = \mathcal{N}( \sqrt{\bar{\alpha}_{t}}x_{0}, (1-\bar{\alpha}_{t})I )\]</div>
 <p>因此，固定原始图像后，\(x_{t}\) 仍然服从高斯分布。</p>
 <h3>10.3 对整个数据集而言</h3>
 <p>如果 \(x_{0}\) 来自真实图像数据集，而真实图像本身通常不是高斯分布，那么：</p>
 <div class="math-display">\[q(x_{t})=\int q(x_{t}| x_{0})q(x_{0}) dx_{0}\]</div>
 <p>这是许多高斯分布的混合，通常不再是一个简单的高斯分布。</p>
 <p>当 \(t\) 很大时：</p>
-<div class="math-display">\[\bar{\\alpha}_{t}\to 0, 1-\bar{\\alpha}_{t}\to 1\]</div>
+<div class="math-display">\[\bar{\alpha}_{t}\to 0, 1-\bar{\alpha}_{t}\to 1\]</div>
 <p>此时：</p>
 <div class="math-display">\[x_{t}\approx\epsilon\sim \mathcal{N}(0,I)\]</div>
 <p>所以最终的边缘分布会接近标准高斯分布。</p>
@@ -280,7 +280,7 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>每一步都需要调用一次 U-Net 预测噪声：</p>
 <div class="math-display">\[\hat{\epsilon}_{\theta}=\epsilon_{\theta}(x_{t},t)\]</div>
 <p>常用的反向更新形式为：</p>
-<div class="math-display">\[x_{t-1} = (1)/(\sqrt{\alpha_{t}}) ( x_{t}-(1-\alpha_{t})/(\sqrt{1-\bar{\\alpha}_{t}}) \hat{\epsilon}_{\theta} ) + \sigma_{t} z\]</div>
+<div class="math-display">\[x_{t-1} = (1)/(\sqrt{\alpha_{t}}) ( x_{t}-(1-\alpha_{t})/(\sqrt{1-\bar{\alpha}_{t}}) \hat{\epsilon}_{\theta} ) + \sigma_{t} z\]</div>
 <p>其中：</p>
 <ul>
 <li>\(z\sim \mathcal{N}(0,I)\)；</li>
@@ -318,7 +318,7 @@ sqrt_one_minus_alphas_cumprod = torch.sqrt(
     1.0 - alphas_cumprod
 )</code></pre>
 <p>各变量对应关系如下：</p>
-<table><thead><tr><th>代码变量</th><th>数学符号</th><th>含义</th></tr></thead><tbody><tr><td><code>betas</code></td><td>\(\beta_{t}\)</td><td>每一步新增噪声的方差</td></tr><tr><td><code>alphas</code></td><td>\(\alpha_{t}=1-\beta_{t}\)</td><td>每一步保留的信号比例</td></tr><tr><td><code>alphas_cumprod</code></td><td>\(\bar{\\alpha}_{t}\)</td><td>从第 1 步到第 \(t\) 步的累计乘积</td></tr><tr><td><code>sqrt_alphas_cumprod</code></td><td>\(\sqrt{\bar{\\alpha}_{t}}\)</td><td>原图信号系数</td></tr><tr><td><code>sqrt_one_minus_alphas_cumprod</code></td><td>\(\sqrt{1-\bar{\\alpha}_{t}}\)</td><td>累积噪声标准差</td></tr></tbody></table>
+<table><thead><tr><th>代码变量</th><th>数学符号</th><th>含义</th></tr></thead><tbody><tr><td><code>betas</code></td><td>\(\beta_{t}\)</td><td>每一步新增噪声的方差</td></tr><tr><td><code>alphas</code></td><td>\(\alpha_{t}=1-\beta_{t}\)</td><td>每一步保留的信号比例</td></tr><tr><td><code>alphas_cumprod</code></td><td>\(\bar{\alpha}_{t}\)</td><td>从第 1 步到第 \(t\) 步的累计乘积</td></tr><tr><td><code>sqrt_alphas_cumprod</code></td><td>\(\sqrt{\bar{\alpha}_{t}}\)</td><td>原图信号系数</td></tr><tr><td><code>sqrt_one_minus_alphas_cumprod</code></td><td>\(\sqrt{1-\bar{\alpha}_{t}}\)</td><td>累积噪声标准差</td></tr></tbody></table>
 <p>注意：代码中的数组下标从 \(0\) 开始，而数学公式通常从 \(1\) 开始。因此：</p>
 <pre><code class="lang-python">betas[0]</code></pre>
 <p>对应数学中的：</p>
@@ -345,9 +345,9 @@ t.shape = [4]</code></pre>
 <li>第 4 张图使用 \(t=999\)。</li>
 </ul>
 <p>需要从预计算数组中取出：</p>
-<div class="math-display">\[\sqrt{\bar{\\alpha}_{10}}, \sqrt{\bar{\\alpha}_{250}}, \sqrt{\bar{\\alpha}_{600}}, \sqrt{\bar{\\alpha}_{999}}\]</div>
+<div class="math-display">\[\sqrt{\bar{\alpha}_{10}}, \sqrt{\bar{\alpha}_{250}}, \sqrt{\bar{\alpha}_{600}}, \sqrt{\bar{\alpha}_{999}}\]</div>
 <p>以及对应的：</p>
-<div class="math-display">\[\sqrt{1-\bar{\\alpha}_{10}}, \sqrt{1-\bar{\\alpha}_{250}}, \sqrt{1-\bar{\\alpha}_{600}}, \sqrt{1-\bar{\\alpha}_{999}}\]</div>
+<div class="math-display">\[\sqrt{1-\bar{\alpha}_{10}}, \sqrt{1-\bar{\alpha}_{250}}, \sqrt{1-\bar{\alpha}_{600}}, \sqrt{1-\bar{\alpha}_{999}}\]</div>
 <p>直接索引后，系数形状为：</p>
 <pre><code class="lang-python">[4]</code></pre>
 <p>而图像形状为：</p>
@@ -371,7 +371,7 @@ t.shape = [4]</code></pre>
         + sqrt_one_minus_alpha_bar * noise
     )</code></pre>
 <p>该函数实现：</p>
-<div class="math-display">\[x_{t}=\sqrt{\bar{\\alpha}_{t}}x_{0}+\sqrt{1-\bar{\\alpha}_{t}}\epsilon\]</div>
+<div class="math-display">\[x_{t}=\sqrt{\bar{\alpha}_{t}}x_{0}+\sqrt{1-\bar{\alpha}_{t}}\epsilon\]</div>
 <h3>参数说明</h3>
 <ul>
 <li><code>x0</code>：原始干净图像；</li>
@@ -379,22 +379,22 @@ t.shape = [4]</code></pre>
 <li><code>noise</code>：与 <code>x0</code> 形状相同的标准高斯噪声。</li>
 </ul>
 <h3>执行过程</h3>
-<ol><li>根据 <code>t</code> 从 <code>sqrt_alphas_cumprod</code> 中取出 \(\sqrt{\bar{\\alpha}_{t}}\)；</li><li>根据 <code>t</code> 从 <code>sqrt_one_minus_alphas_cumprod</code> 中取出 \(\sqrt{1-\bar{\\alpha}_{t}}\)；</li><li>将系数扩展为与图像兼容的形状；</li><li>计算原图信号项；</li><li>计算噪声项；</li><li>两项相加得到 \(x_{t}\)。</li></ol>
+<ol><li>根据 <code>t</code> 从 <code>sqrt_alphas_cumprod</code> 中取出 \(\sqrt{\bar{\alpha}_{t}}\)；</li><li>根据 <code>t</code> 从 <code>sqrt_one_minus_alphas_cumprod</code> 中取出 \(\sqrt{1-\bar{\alpha}_{t}}\)；</li><li>将系数扩展为与图像兼容的形状；</li><li>计算原图信号项；</li><li>计算噪声项；</li><li>两项相加得到 \(x_{t}\)。</li></ol>
 <p>最终，第 \(i\) 张图像满足：</p>
-<div class="math-display">\[x_{ti} = \sqrt{\bar{\\alpha}_{ti}}x_{0,i} + \sqrt{1-\bar{\\alpha}_{ti}}\epsilon_{i}\]</div>
+<div class="math-display">\[x_{ti} = \sqrt{\bar{\alpha}_{ti}}x_{0,i} + \sqrt{1-\bar{\alpha}_{ti}}\epsilon_{i}\]</div>
 <hr>
 <h2>16. 整体逻辑链</h2>
 <pre><code class="lang-text">定义每一步噪声方差 β_t
         ↓
 计算 α_t = 1 - β_t
         ↓
-计算累计乘积 \bar{\\alpha}_t = ∏ α_s
+计算累计乘积 \bar{\alpha}_t = ∏ α_s
         ↓
-计算 √\bar{\\alpha}_t 和 √(1-\bar{\\alpha}_t)
+计算 √\bar{\alpha}_t 和 √(1-\bar{\alpha}_t)
         ↓
 随机采样时间步 t 和噪声 ε
         ↓
-直接计算 x_t = √\bar{\\alpha}_t x_0 + √(1-\bar{\\alpha}_t) ε
+直接计算 x_t = √\bar{\alpha}_t x_0 + √(1-\bar{\alpha}_t) ε
         ↓
 U-Net 预测噪声 ε_θ(x_t, t)
         ↓
@@ -403,7 +403,7 @@ U-Net 预测噪声 ε_θ(x_t, t)
 采样时从 x_T 开始反向逐步去噪</code></pre>
 <hr>
 <h2>17. 关键结论速记</h2>
-<ol><li>\(\beta_{t}\) 是第 \(t\) 步新增噪声的方差。</li><li>\(\sqrt{\beta_{t}}\) 是该噪声的标准差。</li><li>\(\alpha_{t}=1-\beta_{t}\) 是该步保留原图信号的比例。</li><li>\(\bar{\\alpha}_{t}=\prod_{s=1}^{t}\alpha_{s}\) 是到第 \(t\) 步为止的累计信号保留比例。</li><li>累积噪声方差为 \(1-\bar{\\alpha}_{t}\)，累积噪声标准差为 \(\sqrt{1-\bar{\\alpha}_{t}}\)。</li><li>闭式公式：</li><li class="math-block">\[x_t=\sqrt{\bar{\alpha}_t}x_0+\sqrt{1-\bar{\alpha}_t}\epsilon\]</li><li>闭式公式省去的是逐步加噪的计算过程，但没有省去前面所有 \(\beta_{s}\) 的累积结果。</li><li>训练时随机采样单个 \(t\)，只进行一次 U-Net 前向计算，不执行反向采样。</li><li>反向采样时从 \(x_{T}\) 逐步回到 \(x_{0}\)，每一步都调用 U-Net。</li><li>噪声调度、前向公式和反向更新公式本身通常没有可学习参数，主要训练对象是 U-Net。</li><li>批量训练时，每张图像可以对应不同时间步，需要通过索引和广播分别计算。</li><li>固定 \(x_{0}\) 时，\(x_{t}\) 服从高斯分布；对整个数据集而言，\(x_{t}\) 的边缘分布通常不是高斯分布。</li></ol>
+<ol><li>\(\beta_{t}\) 是第 \(t\) 步新增噪声的方差。</li><li>\(\sqrt{\beta_{t}}\) 是该噪声的标准差。</li><li>\(\alpha_{t}=1-\beta_{t}\) 是该步保留原图信号的比例。</li><li>\(\bar{\alpha}_{t}=\prod_{s=1}^{t}\alpha_{s}\) 是到第 \(t\) 步为止的累计信号保留比例。</li><li>累积噪声方差为 \(1-\bar{\alpha}_{t}\)，累积噪声标准差为 \(\sqrt{1-\bar{\alpha}_{t}}\)。</li><li>闭式公式：</li><li class="math-block">\[x_t=\sqrt{\bar{\alpha}_t}x_0+\sqrt{1-\bar{\alpha}_t}\epsilon\]</li><li>闭式公式省去的是逐步加噪的计算过程，但没有省去前面所有 \(\beta_{s}\) 的累积结果。</li><li>训练时随机采样单个 \(t\)，只进行一次 U-Net 前向计算，不执行反向采样。</li><li>反向采样时从 \(x_{T}\) 逐步回到 \(x_{0}\)，每一步都调用 U-Net。</li><li>噪声调度、前向公式和反向更新公式本身通常没有可学习参数，主要训练对象是 U-Net。</li><li>批量训练时，每张图像可以对应不同时间步，需要通过索引和广播分别计算。</li><li>固定 \(x_{0}\) 时，\(x_{t}\) 服从高斯分布；对整个数据集而言，\(x_{t}\) 的边缘分布通常不是高斯分布。</li></ol>
 <blockquote>（注：部分内容由豆包 AI 生成）</blockquote>
 <footer>归档说明：2026-12-28，依据原 Markdown 忠实迁移；公式以可读静态文本呈现，未使用外部脚本。</footer>
 </main></body></html>
