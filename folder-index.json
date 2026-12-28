@@ -82,5 +82,9 @@
   {
     "path": "pages/english-vocabulary",
     "name": "英语词汇"
+  },
+  {
+    "path": "pages/computer-science/deep-learning",
+    "name": "深度学习"
   }
 ]
