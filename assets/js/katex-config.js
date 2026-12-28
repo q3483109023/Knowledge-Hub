@@ -18,7 +18,7 @@
     var style = document.createElement("style");
     style.textContent =
       ".katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.2em 0;margin:1em 0}" +
-      ".katex .text{font-family:inherit}" +
+      ".katex .text{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"Noto Sans CJK SC\",\"Microsoft YaHei\",sans-serif}" +
       ".katex{font-size:1.04em}";
     document.head.appendChild(style);
   }

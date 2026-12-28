@@ -15,7 +15,7 @@ h1{font-size:2rem;line-height:1.35;margin:0 0 1.5rem}h2{font-size:1.55rem;margin
 <script defer src="../../../assets/js/katex-config.js"></script>
 </head>
 <body><main>
-<a class="back" href="../../index.html">← 返回知识库首页</a>
+<a class="back" href="../../index.html">\\leftarrow 返回知识库首页</a>
 <h1>Diffusion：从模型结构到训练与生成的完整机制</h1>
 <p><strong>模型选择：</strong>DDPM（Denoising Diffusion Probabilistic Models），以图像生成为任务，采用标准 U-Net 噪声预测框架。这里讨论离散时间扩散模型，不加入文本条件、Classifier-Free Guidance、ControlNet 或 Stable Diffusion 等扩展。</p>
 <div class="toc"><strong>内容导航</strong><ol>
@@ -116,7 +116,7 @@ def extract(values, t, x_shape):
 <p>这是四级 U-Net 的示意结构；实际层数、通道数和注意力所在分辨率由模型配置决定。</p>
 <h3>4.4 ResBlock：残差块</h3>
 <p>ResBlock 处理当前特征，并利用时间嵌入调整处理方式。典型带时间条件的残差块：</p>
-<div class="formula">\[h_{1} = Conv_{1}(\operatorname{SiLU}(\operatorname{GroupNorm}(x)))\]</div><div class="formula">\[e′ = Linear(\operatorname{SiLU}(e_{t}))\]</div><div class="formula">\[h_{2} = h_{1} + e′[:,:,None,None]\]</div><div class="formula">\[h_{3} = Conv_{2}(\operatorname{Dropout}(\operatorname{SiLU}(\operatorname{GroupNorm}(h_{2}))))\]</div><div class="formula">\[y = h_{3} + \operatorname{Shortcut}(x)\]</div>
+<div class="formula">\[h_{1} = Conv_{1}(\operatorname{SiLU}(\operatorname{GroupNorm}(x)))\]</div><div class="formula">\[e^{\\prime} = Linear(\operatorname{SiLU}(e_{t}))\]</div><div class="formula">\[h_{2} = h_{1} + e^{\\prime}[:,:,None,None]\]</div><div class="formula">\[h_{3} = Conv_{2}(\operatorname{Dropout}(\operatorname{SiLU}(\operatorname{GroupNorm}(h_{2}))))\]</div><div class="formula">\[y = h_{3} + \operatorname{Shortcut}(x)\]</div>
 <p>Shortcut 在输入输出通道相同时可以是恒等映射；通道变化时通常使用 1×1 卷积投影。</p>
 <pre><code>class ResBlock(nn.Module):
     def __init__(self, in_ch, out_ch, time_dim):
@@ -143,8 +143,8 @@ def extract(values, t, x_shape):
         return h + self.shortcut(x)</code></pre>
 <p>norm1/norm2 是 GroupNorm；conv1/conv2 提取和变换特征；time_proj 将时间嵌入投影到当前通道维度；shortcut 保证输入信息直接传递到输出。时间信息注入特征图后，同一个 ResBlock 能根据不同时间步执行不同特征处理。</p>
 <h3>4.5 Attention：注意力机制</h3>
-<p>卷积主要通过局部感受野处理信息，而图像中远距离位置也可能存在重要关联。Self-Attention 让不同空间位置直接交换信息。将特征图 X∈\(R^{B\timesC\timesH\timesW}\) 展平为 X′∈\(R^{B\timesHW\timesC}\)，生成：</p>
-<div class="formula">\[Q=X′W_{Q} K=X′W_{K} V=X′W_{V}\]</div>
+<p>卷积主要通过局部感受野处理信息，而图像中远距离位置也可能存在重要关联。Self-Attention 让不同空间位置直接交换信息。将特征图 X∈\(R^{B\timesC\timesH\timesW}\) 展平为 X^{\\prime}∈\(R^{B\timesHW\timesC}\)，生成：</p>
+<div class="formula">\[Q=X^{\\prime}W_{Q} K=X^{\\prime}W_{K} V=X^{\\prime}W_{V}\]</div>
 <div class="formula">\[Attention(Q,K,V)=\operatorname{Softmax}(QK^{T}/\sqrt{d})V\]</div>
 <p>Q 是 Query，K 是 Key，V 是 Value。实际实现还需要多头注意力、维度变换和输出投影。</p>
 <pre><code>q = self.to_q(x)
@@ -181,7 +181,7 @@ h = up_block(h)</code></pre>
 <h3>5.2 为什么随机采样时间步？</h3>
 <p>设 T=1000，希望同一个 U-Net 学会处理全部噪声等级。每次训练随机抽取一个时间步，直接生成对应带噪图像，让网络预测该步噪声。不同训练批次可能抽到 t=35、782、416、951、120 等不同等级。模型通过时间嵌入识别当前噪声等级；它是同一个网络，而不是 1000 个独立网络。</p>
 <h3>5.3 Loss Function</h3>
-<div class="panel blue"><div class="formula">\[L_{simple}=𝔼_{x_{0},t,\epsilon}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div></div>
+<div class="panel blue"><div class="formula">\[L_{simple}=\\mathbb{E}_{x_{0},t,\epsilon}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div></div>
 <p>期望表示从真实数据、时间步和高斯噪声分布中随机采样并计算平均预测误差。经典噪声预测目标使用 MSE，因为网络预测的是连续值噪声张量，而非离散类别。</p>
 <pre><code>loss = F.mse_loss(
     predicted_noise,
@@ -302,7 +302,7 @@ def sample(model, shape, T, device):
 <h2>九、最终机制图</h2>
 <div class="panel blue"><strong>PART 01 · 正向扩散</strong><div class="formula">\[x_{0}\sim p_{data}(x_{0})\]</div><div class="formula">\[\beta_{t} \to \alpha_{t} \to \bar{\alpha}_{t}\]</div><div class="formula">\[x_{t}=\sqrt{\bar{\alpha}_{t}}x_{0}+\sqrt{1-\bar{\alpha}_{t}}\epsilon\]</div></div>
 <div class="panel purple"><strong>PART 02 · 噪声预测网络</strong><div class="formula">\[\text{输入：}(x_{t},t)\]</div><p>U-Net：Encoder → Middle → Decoder；ResBlock + Time Embedding + Attention + Skip Connection。</p><div class="formula">\[\text{输出：}\hat{\epsilon}_{\theta}(x_{t},t)\]</div></div>
-<div class="panel green"><strong>PART 03 · 模型训练</strong><div class="formula">\[Ground Truth\text{：}\epsilon\sim \mathcal{N}(0,I)\]</div><div class="formula">\[L=𝔼[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div><div class="formula">\[\theta ← \theta - \eta\nabla\thetaL\]</div></div>
+<div class="panel green"><strong>PART 03 · 模型训练</strong><div class="formula">\[Ground Truth\text{：}\epsilon\sim \mathcal{N}(0,I)\]</div><div class="formula">\[L=\\mathbb{E}[\lVert \epsilon-\epsilon_{\theta}(x_{t},t) \rVert^{2}]\]</div><div class="formula">\[\theta \\leftarrow \theta - \eta\nabla\thetaL\]</div></div>
 <div class="panel blue"><strong>PART 04 · 反向生成</strong><div class="formula">\[x_{t}\sim \mathcal{N}(0,I)\]</div><div class="formula">\[\mu_{\theta}=1/\sqrt{\alpha_{t}} [x_{t}-\beta_{t}/\sqrt{1-\bar{\alpha}_{t}} \hat{\epsilon}_{\theta}]\]</div><div class="formula">\[x_{t-1}=\mu_{\theta}+\sqrt{\tilde{\beta}_{t}}z\]</div><div class="formula">\[x_{t}\to\ldots\tox_{1}\tox_{0}\]</div></div>
 <h2>十、掌握顺序</h2>
 <table><tr><th>顺序</th><th>必须回答的问题</th><th>核心公式或机制</th></tr><tr><td>1</td><td>噪声怎么进入图像？</td><td>单步加噪</td></tr><tr><td>2</td><td>如何快速得到任意噪声等级？</td><td>累计加噪公式</td></tr><tr><td>3</td><td>网络接收什么、输出什么？</td><td>U-Net 输入输出</td></tr><tr><td>4</td><td>网络如何知道噪声等级？</td><td>Time Embedding</td></tr><tr><td>5</td><td>网络如何学会预测噪声？</td><td>Noise Prediction + MSE</td></tr><tr><td>6</td><td>如何利用预测噪声得到前一步图像？</td><td>反向高斯分布</td></tr><tr><td>7</td><td>如何从随机噪声生成图像？</td><td>Reverse Sampling</td></tr></table>
