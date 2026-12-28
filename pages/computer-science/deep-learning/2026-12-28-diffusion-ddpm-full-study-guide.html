@@ -212,12 +212,12 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>定义累计乘积：</p>
 <div class="equation major">\[\bar{\alpha}_{t} = \prod_{s=1}^{t} \alpha_{s}\]</div>
 <p>原图部分因此变成 √\(\bar{\alpha}_{t}\) \(x_{0}\)。把所有历史噪声项写全，得到：</p>
-<div class="equation">\[x_{t} = \sqrt{\bar{\alpha}_{t}} x_{0} + \Sigma_{s=1}^{t} [ \sqrt{\beta_{s}} \cdot \sqrt{\prod_{r=s+1}^{t} \alpha_{r}} \cdot \epsilon_{s} ]\]</div>
+<div class="equation">\[x_{t} = \sqrt{\bar{\alpha}_{t}} x_{0} + \sum_{s=1}^{t} [ \sqrt{\beta_{s}} \cdot \sqrt{\prod_{r=s+1}^{t} \alpha_{r}} \cdot \epsilon_{s} ]\]</div>
 <p>第二项看起来复杂，但它是若干个相互独立高斯变量的线性组合。独立高斯变量的线性组合仍然服从高斯分布，因此整个历史噪声可以合并为一个等效噪声。</p>
 
 <h3>4.3 推导累积噪声的方差</h3>
 <p>由于 \(\epsilon_{s}\) 独立且 Cov(\(\epsilon_{s}\))=I，加权和的协方差等于各项协方差相加：</p>
-<div class="equation">\[\operatorname{Cov}(\text{历史噪声}) = [\Sigma_{s=1}^{t} \beta_{s} \prod_{r=s+1}^{t} \alpha_{r}] I\]</div>
+<div class="equation">\[\operatorname{Cov}(\text{历史噪声}) = [\sum_{s=1}^{t} \beta_{s} \prod_{r=s+1}^{t} \alpha_{r}] I\]</div>
 <p>令方括号内的标量为 \(V_{t}\)。我们要证明：</p>
 <div class="equation major">\[V_{t} = 1-\bar{\alpha}_{t}\]</div>
 <p>可以用递推证明，最直观：</p>
@@ -293,7 +293,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <div class="mini"><strong>反向联合分布</strong><div class="equation">\[p_{\theta}(x_{0}:_{T})=p(x_{T})\prod_{t=1}_{T}p_{\theta}(x_{t-1}|x_{t})\]</div></div>
 </div>
 <p>将它们代入负 ELBO：</p>
-<div class="equation eq-left">\[L_{VLB} = \mathbb{E}_{q}[ -\log p(x_{T}) \\ - \Sigma_{t=1}_{T} \log p_{\theta}(x_{t-1}|x_{t}) \\ + \Sigma_{t=1}_{T} \log q(x_{t}|x_{t-1}) ]\]</div>
+<div class="equation eq-left">\[L_{VLB} = \mathbb{E}_{q}[ -\log p(x_{T}) \\ - \sum_{t=1}^{T} \log p_{\theta}(x_{t-1}|x_{t}) \\ + \sum_{t=1}^{T} \log q(x_{t}|x_{t-1}) ]\]</div>
 <p>这已经把整体目标变成了一系列逐步转移项。再用贝叶斯关系，把每个前向条件转移与“给定 \(x_{0}\)、\(x_{t}\) 时的真实反向后验”联系起来，就能整理成 KL 项。</p>
 
 <h3>6.4 为什么会出现 q(\(x_{t-1}\)|\(x_{t}\),\(x_{0}\))？</h3>
@@ -301,7 +301,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <div class="equation">\[q(x_{t-1} | x_{t},x_{0}) = q(x_{t} | x_{t-1})q(x_{t-1} | x_{0}) / q(x_{t} | x_{0})\]</div>
 <p>这是普通的贝叶斯公式。它把模型要学的反向条件分布，与一个可以根据 \(x_{0}\)、\(x_{t}\) 精确计算的后验分布连接起来。</p>
 <p>将负 ELBO 按时间步整理后，可得课件第 35–36 页的分解：</p>
-<div class="equation major eq-left">\[L_{VLB} = \mathbb{E}_{q}[ L_{T} + \Sigma_{t=2}_{T} L_{t-1} + L_{0} ]\]</div>
+<div class="equation major eq-left">\[L_{VLB} = \mathbb{E}_{q}[ L_{T} + \sum_{t=2}^{T} L_{t-1} + L_{0} ]\]</div>
 <div class="equation eq-left">\[L_{T} = D_{KL}( q(x_{T}|x_{0}) \Vert p(x_{T}) )\]</div>
 <div class="equation eq-left">\[L_{t-1} = D_{KL}( q(x_{t-1}|x_{t},x_{0}) \Vert p_{\theta}(x_{t-1}|x_{t}) )\text{，} t=2,\ldots,T\]</div>
 <div class="equation eq-left">\[L_{0} = -\log p_{\theta}(x_{0}|x_{1})\]</div>
@@ -696,7 +696,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <tbody>
 <tr><td>\(\beta_{t}\)</td><td>单步噪声方差</td><td>误当成噪声直接乘上的幅度</td></tr>
 <tr><td>√\(\beta_{t}\)</td><td>单步噪声标准差</td><td>误认为其平方仍是 √\(\beta_{t}\)</td></tr>
-<tr><td>1−\(\bar{\alpha}_{t}\)</td><td>累计噪声方差</td><td>误认为简单等于 \(\Sigma\beta_{s}\)</td></tr>
+<tr><td>1−\(\bar{\alpha}_{t}\)</td><td>累计噪声方差</td><td>误认为简单等于 \(\sum_{s}\beta_{s}\)</td></tr>
 <tr><td>√(1−\(\bar{\alpha}_{t}\))</td><td>累计噪声标准差</td><td>在闭式公式中漏掉根号</td></tr>
 </tbody>
 </table>

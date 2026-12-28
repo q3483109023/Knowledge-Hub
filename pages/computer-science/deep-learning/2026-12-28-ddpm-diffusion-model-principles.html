@@ -164,16 +164,16 @@ footer{margin-top:32px;font-size:13px;color:#526171}
 <p>于是原图信号项为：</p>
 <div class="math-display">\[\sqrt{\\bar{\\alpha}_{t}}x_{0}\]</div>
 <p>所有历史噪声项可以写成：</p>
-<div class="math-display">\[\Sigma_{s=1}^{t} \sqrt{\beta_{s}\prod_{r=s+1}^{t}\alpha_{r}} \epsilon_{s}\]</div>
+<div class="math-display">\[\sum_{s=1}^{t} \sqrt{\beta_{s}\prod_{r=s+1}^{t}\alpha_{r}} \epsilon_{s}\]</div>
 <p>其中当 \(s=t\) 时，空乘积等于 \(1\)。</p>
 <h3>6.3 合并历史噪声</h3>
 <p>由于每个 \(\epsilon_{s}\) 都是独立的标准高斯噪声，它们的加权和仍然是高斯分布。</p>
 <p>该噪声项的方差为：</p>
-<div class="math-display">\[\Sigma_{s=1}^{t} \beta_{s}\prod_{r=s+1}^{t}\alpha_{r}\]</div>
+<div class="math-display">\[\sum_{s=1}^{t} \beta_{s}\prod_{r=s+1}^{t}\alpha_{r}\]</div>
 <p>利用：</p>
 <div class="math-display">\[\beta_{s}=1-\alpha_{s}\]</div>
 <p>可以证明：</p>
-<div class="math-display">\[\Sigma_{s=1}^{t} \beta_{s}\prod_{r=s+1}^{t}\alpha_{r} = 1-\prod_{s=1}^{t}\alpha_{s} = 1-\\bar{\\alpha}_{t}\]</div>
+<div class="math-display">\[\sum_{s=1}^{t} \beta_{s}\prod_{r=s+1}^{t}\alpha_{r} = 1-\prod_{s=1}^{t}\alpha_{s} = 1-\\bar{\\alpha}_{t}\]</div>
 <p>因此，所有历史噪声可以合并为一个标准高斯噪声 \(\epsilon\)：</p>
 <div class="math-display">\[\sqrt{1-\\bar{\\alpha}_{t}}\epsilon\]</div>
 <p>最终得到 DDPM 最重要的闭式公式：</p>
