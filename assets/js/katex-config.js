@@ -1,6 +1,7 @@
 (function () {
   "use strict";
 
+  // Keep the local URL on this site origin: KaTeX CSS resolves font files relative to itself.
   // Always try the same-origin Knowledge-Hub copy before any CDN.
   var VERSION = "0.16.27";
   var LOCAL_BASE =
