@@ -1,5 +1,25 @@
 [
   {
+    "id": "2026-12-29-seeing-through-occlusion-instance-tracking",
+    "title": "Seeing through Occlusion：框架图的数据流与张量格式",
+    "category": "论文讲解",
+    "tags": [
+      "Chart Understanding",
+      "Seeing through Occlusion",
+      "OccluChart",
+      "Instance Tracking",
+      "遮挡",
+      "实例分解",
+      "Mask",
+      "Query Transformer",
+      "Hyperspherical Association",
+      "张量数据流"
+    ],
+    "summary": "沿论文框架图追踪输入图像、ViT 特征、Feature Pyramid、Pixel Decoder、Query 与 Mask、实例和图例特征、超球面关联及 LLM 输入，展示各阶段数据对象、示意张量形状和论文未披露的实现边界。",
+    "date": "2026-12-29",
+    "path": "pages/paper-explanations/2026-12-29-seeing-through-occlusion-instance-tracking.html"
+  },
+  {
     "id": "2026-12-28-ddpm-diffusion-model-principles",
     "title": "DDPM 扩散模型原理整理",
     "category": "深度学习",
