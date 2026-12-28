@@ -1,2 +1,0 @@
-<div class="box"><a href="x.html">text</a></div>
-<p>line</p>
