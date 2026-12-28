@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diffusion：从模型结构到训练与生成的完整机制</title>
+<style>
+:root{color-scheme:light;--ink:#26313e;--muted:#64748b;--line:#dbe2ea;--blue:#eaf2fb;--green:#edf6ef;--purple:#f1edfa}
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:var(--ink);font:16px/1.78 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:980px;margin:32px auto;padding:48px 58px;background:#fff;box-shadow:0 8px 32px #1f29370d}
+h1{font-size:2rem;line-height:1.35;margin:0 0 1.5rem}h2{font-size:1.55rem;margin:2.6rem 0 1rem;border-bottom:1px solid var(--line);padding-bottom:.45rem}h3{font-size:1.18rem;margin:1.8rem 0 .7rem}p{margin:.7rem 0}li{margin:.35rem 0}table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.94rem}th,td{border:1px solid var(--line);padding:.65rem .75rem;text-align:left;vertical-align:top}th{background:#f3f6f9}pre{background:#f4f6f8;border:1px solid var(--line);border-radius:8px;padding:16px;overflow:auto;line-height:1.55;font-size:.88rem}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}blockquote,.panel{border-left:4px solid #64748b;background:#f6f8fa;padding:12px 18px;margin:1rem 0}.blue{background:var(--blue)}.green{background:var(--green)}.purple{background:var(--purple)}.panel{border:0;border-radius:10px;padding:16px 20px}.formula{text-align:center;padding:12px 8px;font-family:Georgia,serif;font-size:1.1rem;overflow-wrap:anywhere}.muted,small{color:var(--muted)}.flow{display:grid;grid-template-columns:1fr;gap:8px;text-align:center}.node{padding:12px;border-radius:8px;background:var(--blue);border:1px solid #d8e4f2}.arrow{color:var(--muted)}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.toc{background:#f7f9fb;border:1px solid var(--line);padding:18px 24px;border-radius:10px}.toc a{color:#315f91;text-decoration:none}.back{display:inline-block;margin:0 0 22px;color:#315f91}footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+@media(max-width:700px){main{margin:0;padding:26px 18px}h1{font-size:1.65rem}.cols{grid-template-columns:1fr}}
+@media print{body{background:#fff}main{box-shadow:none;margin:0;max-width:none;padding:0 12mm}.back{display:none}}
+</style>
+</head>
+<body><main>
+<a class="back" href="../../index.html">← 返回知识库首页</a>
+<h1>Diffusion：从模型结构到训练与生成的完整机制</h1>
+<p><strong>模型选择：</strong>DDPM（Denoising Diffusion Probabilistic Models），以图像生成为任务，采用标准 U-Net 噪声预测框架。这里讨论离散时间扩散模型，不加入文本条件、Classifier-Free Guidance、ControlNet 或 Stable Diffusion 等扩展。</p>
+<div class="toc"><strong>内容导航</strong><ol>
+<li><a href="#problem">问题与核心思想</a></li><li><a href="#structure">模型整体结构</a></li><li><a href="#forward">Forward Diffusion：正向加噪</a></li><li><a href="#unet">Denoising Network：U-Net 内部机制</a></li><li><a href="#training">Training：训练过程</a></li><li><a href="#reverse">Reverse Diffusion：反向生成</a></li><li><a href="#lifecycle">训练与生成的完整生命周期</a></li><li><a href="#questions">底层问题与总结</a></li></ol></div>
+
+<h2 id="problem">一、Diffusion 要解决什么问题？</h2>
+<p>假设有一个包含大量真实照片的数据集：</p><div class="formula">𝒟 = {x₀⁽¹⁾, x₀⁽²⁾, …, x₀⁽ᴺ⁾}</div>
+<p>目标是训练模型生成新的、符合数据集分布的图像。DDPM 不直接训练网络从随机噪声生成完整图像，而是先对真实图像逐步添加随机噪声，再训练网络预测添加进去的噪声；推理时从纯噪声出发，反复预测并去除噪声。</p>
+<div class="panel blue"><strong>核心思想</strong><ol><li>取一张真实图像。</li><li>不断向图像添加随机噪声，直到接近纯噪声。</li><li>训练神经网络预测人为添加的噪声。</li><li>生成时从随机噪声开始，反复执行反向去噪。</li></ol></div>
+<p>整个模型包含两个过程：正向过程负责制造噪声，通常不需要训练神经网络；反向过程学习如何去噪，由神经网络完成。</p>
+
+<h2 id="structure">二、模型整体结构</h2>
+<h3>2.1 核心对象</h3>
+<table><thead><tr><th>变量</th><th>含义</th><th>作用</th></tr></thead><tbody>
+<tr><td>x₀</td><td>原始图像</td><td>训练数据</td></tr><tr><td>xₜ</td><td>第 t 个时间步的带噪图像</td><td>网络输入</td></tr><tr><td>t</td><td>离散时间步／噪声等级索引</td><td>告诉网络当前噪声程度</td></tr><tr><td>ε</td><td>实际添加的高斯噪声</td><td>训练监督目标</td></tr><tr><td>ε̂θ</td><td>网络预测的噪声</td><td>网络输出</td></tr><tr><td>βₜ</td><td>当前时间步的噪声方差参数</td><td>控制加噪强度</td></tr><tr><td>θ</td><td>神经网络参数</td><td>通过训练优化</td></tr></tbody></table>
+<p>t 不是现实世界的时间，而是离散噪声等级索引。设 T=1000，t=0 对应原始图像，t 增大时噪声逐渐增加，最后接近纯噪声。</p>
+<h3>2.2 模型组件及关系</h3>
+<div class="flow"><div class="node"><strong>Noise Schedule</strong><br>β、α、累计乘积等参数，通常预先计算并固定</div><div class="arrow">↓</div><div class="node"><strong>Forward Process</strong><br>根据噪声调度，把真实图像转换为带噪图像；不需要神经网络</div><div class="arrow">↓</div><div class="node"><strong>Denoising Network：U-Net</strong><br>输入 xₜ 与 t；包含 Encoder、Middle、Decoder、ResBlock、Attention、Skip Connection</div><div class="arrow">↓</div><div class="node green"><strong>Reverse Process</strong><br>使用预测噪声与调度参数，计算前一个时间步的图像</div></div>
+<p>Noise Schedule 决定加噪与去噪的数学参数；Forward Process 生成训练带噪样本；U-Net 学习预测噪声；Reverse Process 根据预测结果逐步生成图像。</p>
+
+<h2 id="forward">三、Forward Diffusion：噪声如何进入图像？</h2>
+<h3>3.1 高斯噪声</h3>
+<div class="formula">ε ∼ 𝒩(0, I)</div>
+<p>每个像素位置生成一个随机噪声值，均值为 0、方差为 1。噪声与图像具有相同形状，因此可以逐元素相加。例如图像 x₀ 的形状为 [B, 3, 256, 256]，噪声 ε 也具有相同形状。</p>
+<pre><code>noise = torch.randn_like(x)</code></pre>
+<h3>3.2 单步加噪</h3>
+<div class="formula">xₜ = √(1 − βₜ) xₜ₋₁ + √βₜ εₜ</div>
+<p>定义 αₜ = 1 − βₜ，得到：</p><div class="formula">xₜ = √αₜ xₜ₋₁ + √βₜ εₜ</div>
+<p>第一项 √αₜ xₜ₋₁ 保留部分原图信息；第二项 √βₜ εₜ 按当前时间步的强度缩放噪声并加到图像上。</p>
+<table><tr><th>参数</th><th>含义</th><th>直观理解</th></tr><tr><td>βₜ</td><td>当前步噪声方差</td><td>当前添加噪声的强度</td></tr><tr><td>αₜ=1−βₜ</td><td>当前步信号保留系数</td><td>当前保留原图信息的参数</td></tr></table>
+<p>例如 βₜ=0.01，则 αₜ=0.99，单步操作保留大部分原图信息，同时加入少量噪声。</p>
+<h3>3.3 Noise Schedule</h3>
+<p>βₜ 由预先设定的噪声调度表决定。经典 DDPM 的线性调度可以写为：</p><div class="formula">βₜ = linspace(0.0001, 0.02, T)</div>
+<p>当 T=1000 时，预先产生 1000 个 β 值。β 调度不是神经网络学习出来的参数，而是经典 DDPM 中预先确定的设置。图像信号的消失速度还取决于 α 的累计乘积。</p>
+<h3>3.4 从逐步加噪到直接加噪</h3>
+<p>逐步加噪为 x₀→x₁→…→xₜ。若要获得第 800 步图像，逐步执行 800 次并非必要。由前两步：</p>
+<div class="formula">x₁ = √α₁ x₀ + √β₁ ε₁</div><div class="formula">x₂ = √α₂ x₁ + √β₂ ε₂</div>
+<p>代入后，独立高斯随机变量的线性组合仍为高斯分布。定义累计乘积：</p><div class="formula">ᾱₜ = ∏<sub>s=1</sub><sup>t</sup> αₛ</div>
+<p>最终得到 DDPM 的关键闭式公式：</p><div class="panel blue"><div class="formula"><strong>xₜ = √ᾱₜ x₀ + √(1 − ᾱₜ) ε</strong></div><div class="formula">ε ∼ 𝒩(0, I)</div></div>
+<p>因此，不必逐步执行所有加噪操作，就可以直接计算任意时间步的带噪结果。√ᾱₜ 控制原图信号，√(1−ᾱₜ) 控制噪声信号。t 增大时 ᾱₜ→0，于是 xₜ≈ε。</p>
+<h3>3.5 对应实现代码</h3>
+<pre><code># 初始化噪声调度
+betas = torch.linspace(1e-4, 0.02, T)
+alphas = 1.0 - betas
+
+# 计算累计乘积
+alphas_cumprod = torch.cumprod(alphas, dim=0)
+
+# 预先计算系数
+sqrt_alphas_cumprod = torch.sqrt(alphas_cumprod)
+sqrt_one_minus_alphas_cumprod = torch.sqrt(
+    1.0 - alphas_cumprod
+)
+
+def q_sample(x0, t, noise):
+    sqrt_alpha_bar = extract(
+        sqrt_alphas_cumprod, t, x0.shape
+    )
+    sqrt_one_minus_alpha_bar = extract(
+        sqrt_one_minus_alphas_cumprod, t, x0.shape
+    )
+    return (
+        sqrt_alpha_bar * x0
+        + sqrt_one_minus_alpha_bar * noise
+    )
+
+def extract(values, t, x_shape):
+    out = values.gather(0, t)
+    return out.reshape(
+        t.shape[0],
+        *([1] * (len(x_shape) - 1))
+    )</code></pre>
+<p>extract 根据每张图像对应的时间步 t，从系数数组中取出数值，并调整维度以便广播。若 x₀.shape=[B,3,256,256]、t.shape=[B]，提取结果形状为 [B,1,1,1]。</p>
+<p>至此，Forward Diffusion 完成：我们学会了如何制造带噪图像，但还没有训练神经网络。</p>
+
+<h2 id="unet">四、Denoising Network：U-Net 内部机制</h2>
+<h3>4.1 为什么网络需要两个输入？</h3>
+<div class="formula">ε̂θ = εθ(xₜ, t)</div>
+<p>网络输入带噪图像 xₜ 和当前时间步 t。相同内容在不同噪声等级下，去噪策略可能不同：低噪声时保留大量细节，高噪声时需要从更粗略的结构信息中恢复内容。因此网络必须知道当前噪声等级。</p>
+<h3>4.2 时间步嵌入</h3>
+<p>时间步 t 是整数，通常先通过正弦位置编码转换为向量，再经过 MLP：</p>
+<div class="formula">PE(t,2i)=sin(t / 10000<sup>2i/d</sup>)</div><div class="formula">PE(t,2i+1)=cos(t / 10000<sup>2i/d</sup>)</div><div class="formula">eₜ = MLP(PE(t))</div>
+<pre><code>class TimeEmbedding(nn.Module):
+    def __init__(self, dim):
+        super().__init__()
+        self.mlp = nn.Sequential(
+            nn.Linear(dim, dim * 4),
+            nn.SiLU(),
+            nn.Linear(dim * 4, dim * 4)
+        )
+
+    def forward(self, t):
+        t_emb = sinusoidal_embedding(t, dim)
+        return self.mlp(t_emb)</code></pre>
+<p>时间嵌入不是只在 U-Net 输入端拼接一次，而是注入多个 ResBlock。</p>
+<h3>4.3 U-Net 整体结构</h3>
+<div class="flow"><div class="node">输入带噪图像 xₜ [B,3,256,256]</div><div class="arrow">↓</div><div class="node blue"><strong>Encoder：下采样路径</strong><br>256×256 → 128×128 → 64×64 → 32×32<br>提取不同尺度特征，扩大感受野</div><div class="arrow">↓</div><div class="node purple"><strong>Middle Block</strong><br>ResBlock → Attention → ResBlock<br>在较低空间分辨率下处理特征和全局信息</div><div class="arrow">↓</div><div class="node green"><strong>Decoder：上采样路径</strong><br>32×32 → 64×64 → 128×128 → 256×256<br>结合编码器传递的特征，恢复空间分辨率</div><div class="arrow">↓</div><div class="node green">输出预测噪声 ε̂θ [B,3,256,256]</div></div>
+<p>这是四级 U-Net 的示意结构；实际层数、通道数和注意力所在分辨率由模型配置决定。</p>
+<h3>4.4 ResBlock：残差块</h3>
+<p>ResBlock 处理当前特征，并利用时间嵌入调整处理方式。典型带时间条件的残差块：</p>
+<div class="formula">h₁ = Conv₁(SiLU(GroupNorm(x)))</div><div class="formula">e′ = Linear(SiLU(eₜ))</div><div class="formula">h₂ = h₁ + e′[:,:,None,None]</div><div class="formula">h₃ = Conv₂(Dropout(SiLU(GroupNorm(h₂))))</div><div class="formula"><strong>y = h₃ + Shortcut(x)</strong></div>
+<p>Shortcut 在输入输出通道相同时可以是恒等映射；通道变化时通常使用 1×1 卷积投影。</p>
+<pre><code>class ResBlock(nn.Module):
+    def __init__(self, in_ch, out_ch, time_dim):
+        super().__init__()
+        self.norm1 = nn.GroupNorm(32, in_ch)
+        self.conv1 = nn.Conv2d(in_ch, out_ch, 3, padding=1)
+        self.time_proj = nn.Linear(time_dim, out_ch)
+        self.norm2 = nn.GroupNorm(32, out_ch)
+        self.dropout = nn.Dropout(0.1)
+        self.conv2 = nn.Conv2d(out_ch, out_ch, 3, padding=1)
+        self.shortcut = (nn.Identity() if in_ch == out_ch
+                         else nn.Conv2d(in_ch, out_ch, 1))
+
+    def forward(self, x, time_emb):
+        h = self.norm1(x)
+        h = F.silu(h)
+        h = self.conv1(h)
+        time_feature = self.time_proj(F.silu(time_emb))
+        h = h + time_feature[:, :, None, None]
+        h = self.norm2(h)
+        h = F.silu(h)
+        h = self.dropout(h)
+        h = self.conv2(h)
+        return h + self.shortcut(x)</code></pre>
+<p>norm1/norm2 是 GroupNorm；conv1/conv2 提取和变换特征；time_proj 将时间嵌入投影到当前通道维度；shortcut 保证输入信息直接传递到输出。时间信息注入特征图后，同一个 ResBlock 能根据不同时间步执行不同特征处理。</p>
+<h3>4.5 Attention：注意力机制</h3>
+<p>卷积主要通过局部感受野处理信息，而图像中远距离位置也可能存在重要关联。Self-Attention 让不同空间位置直接交换信息。将特征图 X∈R<sup>B×C×H×W</sup> 展平为 X′∈R<sup>B×HW×C</sup>，生成：</p>
+<div class="formula">Q=X′W<sub>Q</sub>　K=X′W<sub>K</sub>　V=X′W<sub>V</sub></div>
+<div class="formula">Attention(Q,K,V)=Softmax(QKᵀ/√d)V</div>
+<p>Q 是 Query，K 是 Key，V 是 Value。实际实现还需要多头注意力、维度变换和输出投影。</p>
+<pre><code>q = self.to_q(x)
+k = self.to_k(x)
+v = self.to_v(x)
+attention = torch.softmax(
+    q @ k.transpose(-2, -1) / math.sqrt(d),
+    dim=-1
+)
+out = attention @ v</code></pre>
+<h3>4.6 Skip Connection：跳跃连接</h3>
+<p>编码器特征不会全部丢失在下采样过程中，而会被保存，并在解码器对应分辨率处重新使用。</p>
+<pre><code># Encoder
+h = down_block(x)
+skip_features.append(h)
+
+# Decoder
+skip = skip_features.pop()
+h = torch.cat([h, skip], dim=1)
+h = up_block(h)</code></pre>
+<p>Encoder 下采样时提取较抽象特征；Decoder 需要恢复空间细节；跳跃连接将编码器保留的空间信息直接提供给解码器，使其不必只依赖最深层压缩特征。</p>
+<h3>4.7 为什么 U-Net 输出噪声？</h3>
+<p>网络输入 (xₜ,t)，输出 ε̂θ(xₜ,t)，输出不是分类结果、下一张完整图像或已去噪图像，而是与图像同形状的张量，表示网络估计当前图像中包含的噪声。</p>
+<div class="formula">[B,3,256,256] → U-Net → [B,3,256,256]</div>
+<p>训练时人为生成带噪图像，因此知道具体添加的噪声。噪声是可准确获得的监督目标，于是复杂的生成问题转化为监督学习问题：(xₜ,t) → ε。</p>
+
+<h2 id="training">五、Training：模型如何学会去噪？</h2>
+<h3>5.1 Ground Truth 是什么？</h3>
+<p>从真实图像 x₀ 出发，随机采样时间步 t∼Uniform({1,…,T})，再生成 ε∼𝒩(0,I)，通过闭式公式构造 xₜ：</p>
+<div class="formula">xₜ=√ᾱₜx₀+√(1−ᾱₜ)ε</div>
+<table><tr><th>对象</th><th>来源</th><th>用途</th></tr><tr><td>xₜ</td><td>原始图像 + 人工生成噪声</td><td>网络输入</td></tr><tr><td>t</td><td>随机采样</td><td>网络输入</td></tr><tr><td>ε</td><td>人工生成噪声</td><td>Ground Truth</td></tr></table>
+<p>网络预测 ε̂θ=U-Net(xₜ,t)，将预测噪声与真实噪声比较。</p>
+<div class="formula">Loss = ‖ε − ε̂θ‖²</div>
+<h3>5.2 为什么随机采样时间步？</h3>
+<p>设 T=1000，希望同一个 U-Net 学会处理全部噪声等级。每次训练随机抽取一个时间步，直接生成对应带噪图像，让网络预测该步噪声。不同训练批次可能抽到 t=35、782、416、951、120 等不同等级。模型通过时间嵌入识别当前噪声等级；它是同一个网络，而不是 1000 个独立网络。</p>
+<h3>5.3 Loss Function</h3>
+<div class="panel blue"><div class="formula">L<sub>simple</sub>=𝔼<sub>x₀,t,ε</sub>[‖ε−εθ(xₜ,t)‖²]</div></div>
+<p>期望表示从真实数据、时间步和高斯噪声分布中随机采样并计算平均预测误差。经典噪声预测目标使用 MSE，因为网络预测的是连续值噪声张量，而非离散类别。</p>
+<pre><code>loss = F.mse_loss(
+    predicted_noise,
+    noise
+)</code></pre>
+<h3>5.4 完整训练步骤</h3>
+<pre><code>def training_step(model, x0, optimizer, T):
+    B = x0.shape[0]
+
+    # 随机采样时间步
+    t = torch.randint(0, T, (B,), device=x0.device)
+
+    # Ground Truth Noise
+    noise = torch.randn_like(x0)
+
+    # 构造带噪图像
+    x_t = q_sample(x0, t, noise)
+
+    # U-Net 预测噪声
+    predicted_noise = model(x_t, t)
+
+    # 噪声预测误差
+    loss = F.mse_loss(predicted_noise, noise)
+
+    # 反向传播与参数更新
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+    return loss.item()</code></pre>
+<p>与 BP 神经网络的对应关系：</p>
+<table><tr><th>BP 神经网络</th><th>Diffusion</th></tr><tr><td>Input Data</td><td>带噪图像 xₜ</td></tr><tr><td>Ground Truth</td><td>人工生成噪声 ε</td></tr><tr><td>Neural Network</td><td>U-Net</td></tr><tr><td>Prediction</td><td>预测噪声 ε̂θ</td></tr><tr><td>Cost Function</td><td>噪声预测 MSE</td></tr><tr><td>Backpropagation</td><td>计算 U-Net 参数梯度</td></tr><tr><td>Weight Update</td><td>更新 U-Net 参数</td></tr></table>
+<p>noise 不参与梯度更新，只作为监督标签；q_sample 只执行加噪计算；optimizer 更新 U-Net 的可训练参数；一个 batch 中不同图片可以分别采样时间步。训练并不会完整执行 1000 次连续加噪，而是通过闭式公式直接构造任意噪声等级的图像。</p>
+
+<h2 id="reverse">六、Reverse Diffusion：如何从噪声还原图像？</h2>
+<h3>6.1 反向过程目标</h3>
+<div class="formula">x₀→x₁→…→xₜ　（正向）</div><div class="formula">xₜ→xₜ₋₁→…→x₀　（反向）</div>
+<p>希望给定当前带噪图像 xₜ，生成前一个时间步图像 xₜ₋₁。理想上需要 q(xₜ₋₁|xₜ)，但它不容易直接计算，因为不知道原始图像。DDPM 先计算已知原始图像时的后验分布，再利用神经网络预测噪声来构造反向采样。</p>
+<h3>6.2 已知原始图像时的后验分布</h3>
+<div class="formula">q(xₜ|xₜ₋₁)=𝒩(√αₜxₜ₋₁, βₜI)</div><div class="formula">q(xₜ|x₀)=𝒩(√ᾱₜx₀, (1−ᾱₜ)I)</div>
+<p>利用贝叶斯公式：</p><div class="panel blue"><div class="formula">q(xₜ₋₁|xₜ,x₀)=𝒩(μ̃ₜ(xₜ,x₀), β̃ₜI)</div></div>
+<div class="formula">β̃ₜ=βₜ (1−ᾱₜ₋₁)/(1−ᾱₜ)</div>
+<div class="formula">μ̃ₜ=[√ᾱₜ₋₁ βₜ/(1−ᾱₜ)]x₀ + [√αₜ(1−ᾱₜ₋₁)/(1−ᾱₜ)]xₜ</div>
+<p>前一个时间步的图像可以看作当前带噪图像 xₜ 与原始图像 x₀ 的加权组合。生成时不知道 x₀，但 U-Net 可以估计噪声。</p>
+<h3>6.3 从噪声预测反推原图</h3>
+<p>由正向公式移项：</p><div class="formula">x₀=[xₜ−√(1−ᾱₜ)ε]/√ᾱₜ</div>
+<p>将真实噪声 ε 换成网络预测 ε̂θ=εθ(xₜ,t)，得到：</p><div class="panel green"><div class="formula">x̂₀=[xₜ−√(1−ᾱₜ)ε̂θ]/√ᾱₜ</div></div>
+<p>将估计值代入后验均值并整理，得到 DDPM 的反向均值：</p><div class="panel green"><div class="formula">μθ(xₜ,t)=1/√αₜ [xₜ − βₜ/√(1−ᾱₜ) εθ(xₜ,t)]</div></div>
+<h3>6.4 采样前一个时间步</h3>
+<div class="formula">pθ(xₜ₋₁|xₜ)=𝒩(μθ(xₜ,t), β̃ₜI)</div>
+<div class="panel blue"><div class="formula">xₜ₋₁=μθ(xₜ,t)+√β̃ₜ z</div><div class="formula">z∼𝒩(0,I)</div></div>
+<p>过程是：U-Net 预测噪声；根据预测噪声计算反向高斯分布均值；根据均值和方差加入新的随机噪声；得到前一个时间步图像。最后一步 t=1 不再添加随机噪声，因为此时后验方差为 0。</p>
+<h3>6.5 反向采样代码</h3>
+<pre><code>@torch.no_grad()
+def p_sample(model, x, t):
+    # 预测当前图像的噪声
+    predicted_noise = model(x, t)
+
+    # 提取当前时间步参数
+    beta_t = extract(betas, t, x.shape)
+    alpha_t = extract(alphas, t, x.shape)
+    alpha_bar_t = extract(alphas_cumprod, t, x.shape)
+
+    # 计算反向分布均值
+    mean = (
+        x - beta_t / torch.sqrt(1 - alpha_bar_t)
+        * predicted_noise
+    ) / torch.sqrt(alpha_t)
+
+    # 计算反向分布方差
+    variance = extract(posterior_variance, t, x.shape)
+
+    # 最后一步不再添加随机噪声
+    if (t == 0).all():
+        return mean
+
+    noise = torch.randn_like(x)
+    return mean + torch.sqrt(variance) * noise</code></pre>
+<p>代码使用零起始索引，最后一次迭代 t==0 对应数学中的 t=1。</p>
+<h3>6.6 完整生成过程</h3>
+<pre><code>@torch.no_grad()
+def sample(model, shape, T, device):
+    # 从标准正态分布初始化图像
+    x = torch.randn(shape, device=device)
+
+    # 从最后一个时间步向前逐步去噪
+    for i in reversed(range(T)):
+        t = torch.full(
+            (shape[0],), i,
+            device=device, dtype=torch.long
+        )
+        x = p_sample(model, x, t)
+
+    # 假设训练图像归一化到 [-1, 1]
+    return x.clamp(-1, 1)</code></pre>
+<p>若 T=1000，生成需要进行 1000 次 U-Net 前向计算。训练时随机选择一个时间步；生成时则按顺序反向遍历。</p>
+
+<h2 id="lifecycle">七、训练和生成的完整生命周期</h2>
+<h3>7.1 Training Lifecycle</h3>
+<ol><li>从 Dataset 读取一个 Batch 的真实图像 x₀。</li><li>为每张图像随机选择时间步 t，生成标准高斯噪声 ε。</li><li>通过 q_sample() 计算 xₜ。</li><li>执行 model(xₜ,t)，得到预测噪声。</li><li>将预测噪声与实际添加的噪声计算 MSE。</li><li>loss.backward() 计算 U-Net 参数梯度。</li><li>optimizer.step() 更新网络参数。</li><li>重复读取数据、采样噪声和时间步，优化模型。</li></ol>
+<h3>7.2 Inference Lifecycle</h3>
+<ol><li>生成标准高斯噪声图像 xₜ。</li><li>输入当前带噪图像 xₜ 和时间步 t。</li><li>U-Net 预测噪声 εθ(xₜ,t)。</li><li>计算反向高斯分布的均值与方差。</li><li>采样得到 xₜ₋₁。</li><li>重复执行，直到最后一个时间步。</li><li>输出 x₀。</li></ol>
+<h3>7.3 训练与生成对比</h3>
+<table><tr><th>项目</th><th>Training</th><th>Inference</th></tr><tr><td>起始数据</td><td>真实图像</td><td>随机高斯噪声</td></tr><tr><td>时间步</td><td>随机抽取</td><td>按顺序反向遍历</td></tr><tr><td>U-Net 输入</td><td>带噪图像 + 时间步</td><td>带噪图像 + 时间步</td></tr><tr><td>U-Net 输出</td><td>预测噪声</td><td>预测噪声</td></tr><tr><td>真实噪声标签</td><td>有</td><td>没有</td></tr><tr><td>Loss</td><td>计算</td><td>不计算</td></tr><tr><td>反向传播</td><td>执行</td><td>不执行</td></tr><tr><td>参数更新</td><td>执行</td><td>不执行</td></tr><tr><td>目的</td><td>学习去噪规律</td><td>利用去噪规律生成图像</td></tr></table>
+
+<h2 id="questions">八、必须弄清楚的底层问题</h2>
+<h3>8.1 Diffusion 到底学会了什么？</h3>
+<p>模型并非只学会把某张图片恢复成原样。训练集中的每张图像都会随机添加噪声，模型观察不同内容、不同噪声等级和不同随机噪声，最终学习：</p><div class="formula">εθ(xₜ,t)</div>
+<p>即给定当前带噪图像和噪声等级时，如何估计其中的噪声。更深一层，噪声预测与概率分布梯度（Score）存在直接联系：</p><div class="formula">∇<sub>xₜ</sub> log q(xₜ|x₀) = −ε / √(1−ᾱₜ)</div>
+<p>因此噪声预测网络也可以理解为学习数据分布的去噪方向。它学习的是大量真实数据中的统计规律，而不是存储和复原某张特定训练图像。</p>
+<h3>8.2 为什么从随机噪声出发能得到真实图像？</h3>
+<p>xₜ∼𝒩(0,I)。训练阶段网络接触大量不同真实图像经过不同程度加噪后的结果，学习给定带噪图像和噪声等级时如何预测噪声。推理阶段从随机噪声开始，利用学习到的反向转移分布逐步转换，最终样本符合模型学习到的图像数据分布。生成不是恢复某张固定训练图片，而是通过反向概率过程从随机噪声中采样新图像。</p>
+<h3>8.3 为什么不直接让 U-Net 输出最终图像？</h3>
+<p>直接预测原始图像也是一种可行参数化方式，例如 x̂₀=fθ(xₜ,t)。经典 DDPM 选择噪声预测 ε̂θ=fθ(xₜ,t)，因为这种形式能直接利用正向过程中的已知噪声构造监督目标，并与反向高斯分布参数化建立直接关系。预测噪声并不意味着模型不能恢复原图，而是选择适合扩散模型训练和采样的预测目标。</p>
+<h3>8.4 为什么反向过程需要重复很多次？</h3>
+<p>每次反向计算处理相邻噪声等级 xₜ→xₜ₋₁，模型学习的是逐步转换规律，而非直接从纯噪声预测完整图像。经典 DDPM 因此需要多个反向步骤。DDIM、DPM-Solver 等方法通过改变采样过程，可以减少网络调用次数，属于基础 DDPM 之上的采样加速问题。</p>
+
+<h2>九、最终机制图</h2>
+<div class="panel blue"><strong>PART 01 · 正向扩散</strong><div class="formula">x₀∼p<sub>data</sub>(x₀)</div><div class="formula">βₜ → αₜ → ᾱₜ</div><div class="formula">xₜ=√ᾱₜx₀+√(1−ᾱₜ)ε</div></div>
+<div class="panel purple"><strong>PART 02 · 噪声预测网络</strong><div class="formula">输入：(xₜ,t)</div><p>U-Net：Encoder → Middle → Decoder；ResBlock + Time Embedding + Attention + Skip Connection。</p><div class="formula">输出：ε̂θ(xₜ,t)</div></div>
+<div class="panel green"><strong>PART 03 · 模型训练</strong><div class="formula">Ground Truth：ε∼𝒩(0,I)</div><div class="formula">L=𝔼[‖ε−εθ(xₜ,t)‖²]</div><div class="formula">θ ← θ − η∇θL</div></div>
+<div class="panel blue"><strong>PART 04 · 反向生成</strong><div class="formula">xₜ∼𝒩(0,I)</div><div class="formula">μθ=1/√αₜ [xₜ−βₜ/√(1−ᾱₜ) ε̂θ]</div><div class="formula">xₜ₋₁=μθ+√β̃ₜz</div><div class="formula">xₜ→…→x₁→x₀</div></div>
+<h2>十、掌握顺序</h2>
+<table><tr><th>顺序</th><th>必须回答的问题</th><th>核心公式或机制</th></tr><tr><td>1</td><td>噪声怎么进入图像？</td><td>单步加噪</td></tr><tr><td>2</td><td>如何快速得到任意噪声等级？</td><td>累计加噪公式</td></tr><tr><td>3</td><td>网络接收什么、输出什么？</td><td>U-Net 输入输出</td></tr><tr><td>4</td><td>网络如何知道噪声等级？</td><td>Time Embedding</td></tr><tr><td>5</td><td>网络如何学会预测噪声？</td><td>Noise Prediction + MSE</td></tr><tr><td>6</td><td>如何利用预测噪声得到前一步图像？</td><td>反向高斯分布</td></tr><tr><td>7</td><td>如何从随机噪声生成图像？</td><td>Reverse Sampling</td></tr></table>
+<div class="panel green"><strong>核心主线</strong><div class="formula">人为加噪构造监督信号 → U-Net 学习预测噪声 → 利用预测噪声构造反向过程 → 从随机噪声生成图像</div></div>
+<p>下一阶段可以将标准 U-Net 的完整 PyTorch 实现按模块展开，追踪 forward() 中每个张量的形状变化、ResBlock 的调用关系、时间嵌入的传递，以及 Encoder 保存的特征如何进入 Decoder，从原理进一步落到真实模型的执行代码。</p>
+<footer>归档日期：2026-12-28。模型范围：经典 DDPM + 标准 U-Net 噪声预测框架。该页面将公式以 Unicode 数学符号和排版形式呈现，代码作为原样代码块展示。</footer>
+</main></body></html>
