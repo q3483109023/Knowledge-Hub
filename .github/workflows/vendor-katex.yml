@@ -1,0 +1,81 @@
+name: Vendor KaTeX runtime assets
+
+on:
+  push:
+    paths:
+      - ".github/workflows/vendor-katex.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor-katex:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download the pinned KaTeX npm release
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.16.27"
+          npm pack "katex@${VERSION}" --pack-destination "${RUNNER_TEMP}"
+          mkdir -p "${RUNNER_TEMP}/katex-package"
+          tar -xzf "${RUNNER_TEMP}/katex-${VERSION}.tgz" -C "${RUNNER_TEMP}/katex-package"
+
+      - name: Vendor complete browser distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.16.27"
+          PACKAGE="${RUNNER_TEMP}/katex-package/package"
+          TARGET="assets/vendor/katex/${VERSION}"
+
+          test -s "${PACKAGE}/dist/katex.min.js"
+          test -s "${PACKAGE}/dist/katex.min.css"
+          test -s "${PACKAGE}/dist/contrib/auto-render.min.js"
+          test -d "${PACKAGE}/dist/fonts"
+
+          rm -rf "${TARGET}/dist"
+          mkdir -p "${TARGET}/dist"
+          cp -a "${PACKAGE}/dist/." "${TARGET}/dist/"
+          cp "${PACKAGE}/LICENSE" "${TARGET}/LICENSE"
+
+          cat > "${TARGET}/package-info.json" <<EOF
+          {
+            "name": "katex",
+            "version": "${VERSION}",
+            "source": "https://www.npmjs.com/package/katex/v/${VERSION}",
+            "license": "MIT",
+            "distribution": "complete npm dist/ directory, including contrib/ and fonts/"
+          }
+          EOF
+
+          cat > "${TARGET}/README.md" <<'EOF'
+          # KaTeX 0.16.27
+
+          Vendored from the official npm package `katex@0.16.27`.
+
+          The complete browser distribution is in `dist/`. Keep `dist/fonts/`
+          alongside `dist/katex.min.css`; the stylesheet references those files
+          by relative URL. The accompanying `LICENSE` is the package license.
+
+          To refresh this copy, update the pinned version in
+          `.github/workflows/vendor-katex.yml` and run the workflow.
+          EOF
+
+      - name: Commit vendored assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "assets/vendor/katex/0.16.27"
+          if git diff --cached --quiet; then
+            echo "KaTeX assets are already up to date."
+            exit 0
+          fi
+          git commit -m "chore: vendor complete KaTeX 0.16.27 assets"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
