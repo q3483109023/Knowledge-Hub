@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seeing through Occlusion：框架图的数据流与张量格式</title>
+<script src="https://q3483109023.github.io/Knowledge-Hub/assets/js/katex-config.js"></script>
+<style>
+:root{color-scheme:light;--ink:#26313e;--muted:#64748b;--line:#d9e0e7;--soft:#f4f6f8;--blue:#dceaf8;--green:#dff1e8;--orange:#f8ead5}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:16px/1.78 system-ui,-apple-system,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+main{max-width:980px;margin:auto;padding:32px 24px 72px}h1,h2,h3{line-height:1.35;color:var(--ink)}h1{font-size:2rem;margin:.2em 0 .7em}h2{font-size:1.45rem;margin:2.2em 0 .8em;border-bottom:1px solid var(--line);padding-bottom:.4em}h3{font-size:1.12rem;margin:1.5em 0 .5em}p{margin:.7em 0}table{border-collapse:collapse;width:100%;margin:1em 0;font-size:.94rem}th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}th{background:var(--soft)}pre{overflow:auto;background:#f5f7f9;border:1px solid var(--line);border-radius:7px;padding:14px;line-height:1.55}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}blockquote{border-left:3px solid #9aa8b6;margin:1em 0;padding:.3em 1em;color:#465363}hr{border:0;border-top:1px solid var(--line);margin:2em 0}.note{background:var(--soft);padding:14px 16px;border-radius:8px;margin:1em 0}.flow{display:grid;gap:9px;margin:1.2em 0}.node{padding:13px 16px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.node.blue{background:var(--blue)}.node.green{background:var(--green)}.arrow{text-align:center;color:var(--muted);line-height:1}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.small{color:var(--muted);font-size:.88rem}.math-block{overflow-x:auto}svg{max-width:100%;height:auto}a{color:#245b8f}@media(max-width:650px){main{padding:22px 16px 48px}.cols{grid-template-columns:1fr}h1{font-size:1.65rem}}
+</style>
+</head>
+<body><main>
+<h1>Seeing through Occlusion：框架图的数据流与张量格式</h1>
+<p class="small">论文：<em>Seeing through Occlusion: Instance Tracking for Chart Understanding</em></p>
+
+<p>这次换一种讲法：<strong>不再按模块介绍功能，而是沿着一批数据从输入到输出的过程讲。</strong></p>
+<p>你需要看懂的是：上一层产生了什么数据，数据长什么样，下一层拿它做了什么，为什么要这样转换。</p>
+<p>我用一张包含 March、May、June 三条折线的图表作为贯穿例子。假设 March 的折线被遮挡，形成两个不连续的可见片段。</p>
+<p>先区分三类内容：</p>
+<ul><li><strong>论文确定内容</strong>：原文给出的公式、数据类型和模块连接。</li><li><strong>示意数据</strong>：为了让你看懂而构造的张量数值，不是论文实验数据。</li><li><strong>未披露内容</strong>：论文没有给出的具体维度或实现细节，不擅自补成论文事实。</li></ul>
+
+<h2>1. 先看整个数据流</h2>
+<p>论文 Figure 2（PDF 第 3 页）可以还原成下面这条执行链：</p>
+<div class="flow">
+<div class="node"> <strong>① 原始图像</strong><br><code>I: [3, H, W]</code></div><div class="arrow">↓</div>
+<div class="node"><strong>② ViT 编码</strong><br><code>T: [L, D]</code></div>
+<div class="cols"><div class="node blue"><strong>全局路径：Global Projection</strong><br><code>[L, D] → [L, D_LLM]</code><br><span class="small">保留整体图表信息</span></div><div class="node green"><strong>实例路径：Feature Pyramid</strong><br><code>[D, H/16, W/16]</code><br><span class="small">保留空间细节</span></div></div>
+<div class="arrow">↓</div><div class="node"><strong>③ 实例分解</strong><br><code>P: [C,H,W]</code><br><code>Queries → Masks: [N,H,W]</code><br><span class="small">Query 负责产生实例假设，Mask 表示实例在图像中的空间位置。</span></div>
+<div class="arrow">↓</div><div class="node"><strong>④ 特征提取</strong><br><code>V_inst</code>：数据实例特征<br><code>V_leg</code>：图例特征<br><code>g</code>：几何结构描述</div>
+<div class="arrow">↓</div><div class="node"><strong>⑤ 超球面实例关联</strong><br><code>z, p → r → a → 更新 z</code><br><span class="small">判断哪些碎片属于同一数据系列，并利用图例建立语义对应。</span></div>
+<div class="arrow">↓</div><div class="node blue"><strong>⑥ 输入 LLM</strong><br><code>X = [X_global, X_inst, X_text]</code></div>
+<div class="arrow">↓</div><div class="node green"><strong>生成答案</strong></div>
+</div>
+<p>下面逐步看每种数据的实际形式。</p>
+
+<h2>2. 图像进入 ViT：从像素变成视觉 Token</h2>
+<p>假设输入图表大小为：</p>
+\[H=512,\quad W=768\]
+<p>原始图像是一个 RGB 张量：</p>
+\[I\in\mathbb{R}^{3\times512\times768}\]
+<p>它可以理解为三张二维矩阵：</p>
+<pre><code>I
+├── Red    [512, 768]
+├── Green  [512, 768]
+└── Blue   [512, 768]</code></pre>
+<p>其中每个位置存储一个像素通道值。</p>
+<h3>2.1 ViT 如何处理？</h3>
+<p>论文采用 \(16\times16\) 的 Patch。</p>
+<p>因此：</p>
+\[L=\frac{512}{16}\times\frac{768}{16}=32\times48=1536\]
+<p>1536 个 Patch 经过 ViT，得到：</p>
+\[T_{\text{global}}\in\mathbb{R}^{1536\times D}\]
+<p>它实际上是一张二维表：</p>
+<table><thead><tr><th>Patch 编号</th><th>特征维度 1</th><th>特征维度 2</th><th>...</th><th>特征维度 D</th></tr></thead><tbody><tr><td>0</td><td>0.12</td><td>-0.35</td><td>...</td><td>0.27</td></tr><tr><td>1</td><td>0.41</td><td>0.18</td><td>...</td><td>-0.12</td></tr><tr><td>2</td><td>-0.22</td><td>0.53</td><td>...</td><td>0.61</td></tr><tr><td>...</td><td>...</td><td>...</td><td>...</td><td>...</td></tr><tr><td>1535</td><td>0.08</td><td>-0.17</td><td>...</td><td>0.35</td></tr></tbody></table>
+<p>以上数值纯属示意。</p>
+<p>注意：一行就是一个 Patch 的 D 维特征向量。</p>
+<p>这些向量包含视觉信息，但还不是实例 Mask，也没有明确记录哪条线属于 March。</p>
+<h3>2.2 为什么分出两条路径？</h3>
+<p><strong>全局路径：</strong></p>
+\[T_{\text{global}}\xrightarrow{\text{MLP}}X_{\text{global}}\]
+<p>假设 LLM 的输入维度为 \(D_{\text{LLM}}\)，则：</p>
+\[X_{\text{global}}\in\mathbb{R}^{1536\times D_{\text{LLM}}}\]
+<p>这是供 LLM 使用的全局视觉 Token。</p>
+<p><strong>实例路径：</strong></p>
+<p>把原来的 Token 顺序重新排列成二维特征图：</p>
+\[F_{1/16}\in\mathbb{R}^{D\times32\times48}\]
+<p>注意，这一步不是重新读取原始图像，而是对 ViT 输出的特征进行 reshape。</p>
+<p>再经过卷积、反卷积，生成四种分辨率：</p>
+<table><thead><tr><th>特征</th><th>Shape（空间维度）</th></tr></thead><tbody><tr><td>\(f_{1/4}\)</td><td><code>[D₁, 128, 192]</code></td></tr><tr><td>\(f_{1/8}\)</td><td><code>[D₂, 64, 96]</code></td></tr><tr><td>\(f_{1/16}\)</td><td><code>[D₃, 32, 48]</code></td></tr><tr><td>\(f_{1/32}\)</td><td><code>[D₄, 16, 24]</code></td></tr></tbody></table>
+<p>这里的 \(D_1,\ldots,D_4\) 代表各尺度的通道数，具体数值论文没有披露。</p>
+<p><strong>到这里需要记住两个不同的数据对象：</strong></p>
+<ul><li><code>X_global</code>：一串视觉 Token，供 LLM 保留图表整体信息。</li><li><code>F</code>：四张不同分辨率的特征图，供实例分解模块处理。</li></ul>
+<p>这两者来自同一个 ViT，但后续用途不同。</p>
+
+<h2>3. Feature Pyramid 之后：如何产生实例 Mask？</h2>
+<p>这一步是论文最核心的视觉分解过程。</p>
+<p>注意 Figure 2 中有两条输入进入不同的模块：</p>
+<ul><li>Feature Pyramid → Pixel Decoder</li><li>Feature Pyramid → Query-based Transformer Decoder</li></ul>
+<p>两个模块分工不同，最后通过 Mask Embedding 汇合。</p>
+<h3>3.1 Pixel Decoder：生成像素特征画布</h3>
+<p>输入：</p>
+<pre><code>F = {
+    f_1/4,     [D1, 128, 192]
+    f_1/8,     [D2,  64,  96]
+    f_1/16,    [D3,  32,  48]
+    f_1/32     [D4,  16,  24]
+}</code></pre>
+<p>Pixel Decoder 将它们上采样、融合，输出：</p>
+\[P\in\mathbb{R}^{C\times512\times768}\]
+<p>假设 \(C=256\) 仅用于示意，那么：</p>
+<pre><code>P.shape = [256, 512, 768]</code></pre>
+<p>这代表：</p>
+<ul><li>一共有 512 × 768 个空间位置；</li><li>每个位置对应一个 256 维特征向量。</li></ul>
+<p>例如：</p>
+<pre><code>P[:, 100, 200]
+= [0.13, -0.25, 0.82, ..., 0.17]</code></pre>
+<p>它表示图像位置 <code>(100, 200)</code> 所对应的 256 维视觉特征。</p>
+<p>可以把 P 看作一张<strong>特征画布</strong>。后续模型要判断某个位置属于哪个实例，就可以查询这个位置的特征。</p>
+<h3>3.2 Query Transformer：生成实例查询向量</h3>
+<p>现在看另外一条支路。</p>
+<p>论文初始化固定数量 \(N\) 个可学习的 Query：</p>
+\[Q=\{q_1,q_2,\ldots,q_N\}\]
+<p>分为：</p>
+\[Q=Q_{\text{data}}\cup Q_{\text{legend}}\]
+<p>例如，为了理解，可以假设模型有四个数据 Query 和三个图例 Query：</p>
+<pre><code>Data Queries:
+    q1
+    q2
+    q3
+    q4
+
+Legend Queries:
+    q5
+    q6
+    q7</code></pre>
+<p>这只是小型示意，论文没有在方法正文披露实际 Query 数量。</p>
+<p>每个 Query 都是一条可学习的向量：</p>
+<pre><code>q1 = [0.12, -0.35, 0.67, ..., 0.23]
+q2 = [0.42,  0.16, 0.08, ..., 0.51]
+...</code></pre>
+<p>它们不是原图的像素，也不是某个 Patch 的编号。</p>
+<p><strong>它们是模型预先初始化的实例查询参数。</strong></p>
+<h3>Query 如何读取图像信息？</h3>
+<p>Query Transformer Decoder 接收：</p>
+<ul><li>初始化的 Query；</li><li>多尺度特征 F。</li></ul>
+<p>经过多层 Transformer Decoder。</p>
+<p>可以把其中最重要的两个操作理解为：</p>
+<p><strong>Self-Attention：Query 与 Query 交流。</strong></p>
+<p>例如，Data Query 之间可以交换各自的实例建模信息。</p>
+<p><strong>Cross-Attention：Query 从 F 中提取视觉证据。</strong></p>
+<p>例如，某个 Query 关注图表左侧的蓝色线段，另一个 Query 关注右侧蓝色线段。</p>
+<p>经过 Decoder，原本的可学习 Query 被更新为包含图像信息的实例表示：</p>
+\[Q'=\operatorname{Decoder}(Q,F)\]
+<p>这里的 \(Q'\) 不再只是初始参数，而是针对当前输入图表产生的特征。</p>
+<p>论文给出了 Decoder 的结构，但没有给出每一层 Query 的具体数值和完整隐藏维度。</p>
+<h3>3.3 Mask Embedding：把 Query 转换成像素匹配模板</h3>
+<p>这是最关键的数据转换。</p>
+<p>Decoder 的输出经过投影，生成：</p>
+\[M\in\mathbb{R}^{N\times C}\]
+<p>假设：</p>
+<pre><code>M.shape = [7, 256]</code></pre>
+<p>这里：</p>
+<ul><li>7 表示 7 个实例 Query；</li><li>256 表示每个 Mask Embedding 的特征维度。</li></ul>
+<p>例如：</p>
+<pre><code>M =
+[
+  [0.21, 0.35, ..., 0.12],   # q1
+  [0.42, 0.17, ..., 0.28],   # q2
+  [0.15, 0.62, ..., 0.37],   # q3
+  ...
+]</code></pre>
+<p>现在，<code>M</code> 和前面得到的 <code>P</code> 进行逐像素匹配。</p>
+<p>论文给出的公式：</p>
+\[E_i=\operatorname{Sigmoid}(M_i\cdot P)\]
+<p>注意维度：</p>
+\[M_i:[C]\qquad P:[C,H,W]\]
+<p>点积以后：</p>
+\[E_i:[H,W]\]
+<p>所以所有 Query 的结果：</p>
+\[E\in\mathbb{R}^{N\times H\times W}\]
+<p>例如：</p>
+<pre><code>E.shape = [7, 512, 768]</code></pre>
+<p><strong>现在终于产生了真正的实例空间表示：Mask。</strong></p>
+<h3>Mask 的数据长什么样？</h3>
+<p>为了看清楚，下面把一张实际的 512×768 Mask 缩小成 5×8 的示意矩阵：</p>
+<div class="note"><strong>Mask 1：假设对应 March 左侧片段</strong><div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:12px 0">
+<div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.1</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.1</div><div style="aspect-ratio:1;border-radius:4px;background:#299d83;display:grid;place-items:center;font-size:10px;color:white">0.8</div><div style="aspect-ratio:1;border-radius:4px;background:#299d83;display:grid;place-items:center;font-size:10px;color:white">0.9</div><div style="aspect-ratio:1;border-radius:4px;background:#299d83;display:grid;place-items:center;font-size:10px;color:white">0.7</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.1</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.1</div><div style="aspect-ratio:1;border-radius:4px;background:#299d83;display:grid;place-items:center;font-size:10px;color:white">0.9</div><div style="aspect-ratio:1;border-radius:4px;background:#299d83;display:grid;place-items:center;font-size:10px;color:white">0.9</div><div style="aspect-ratio:1;border-radius:4px;background:#299d83;display:grid;place-items:center;font-size:10px;color:white">0.8</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#9bd8c5;display:grid;place-items:center;font-size:10px;color:#26313e">0.3</div><div style="aspect-ratio:1;border-radius:4px;background:#9bd8c5;display:grid;place-items:center;font-size:10px;color:#26313e">0.7</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.1</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.1</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div><div style="aspect-ratio:1;border-radius:4px;background:#e8edf1;display:grid;place-items:center;font-size:10px;color:#26313e">0.0</div>
+</div><span class="small">示意矩阵：数值越大，该位置越符合这个 Query 的实例特征。</span></div>
+<p>它本质上是一张二维概率响应图。</p>
+<ul><li>0.01：基本不属于这个实例；</li><li>0.91：高度符合这个实例；</li><li>0.34：存在一定关联，但不确定。</li></ul>
+<p>实际论文使用完整分辨率的像素级 Mask，不是上面这个小矩阵。</p>
+<p>对每个 Query，都会产生一张 Mask。</p>
+<pre><code>E[0] = Query 1 的 Mask
+E[1] = Query 2 的 Mask
+E[2] = Query 3 的 Mask
+...</code></pre>
+<p>特别重要：<strong>不同 Mask 可以重叠。</strong></p>
+<p>例如同一个交叉像素：</p>
+<pre><code>E[0, y, x] = 0.83
+E[1, y, x] = 0.76</code></pre>
+<p>两个 Query 都可能认为这个位置包含自己的视觉证据。</p>
+<p>这就是论文所说的 Multi-hypothesis Instance Representations：先保留多个实例假设，不急着把每个像素强制分配给唯一实例。</p>
+<p>论文公式（2）和第 3.2 节明确描述了这一机制。</p>
+
+<h2>4. Mask 之后：从二维区域提取实例特征</h2>
+<p>到目前为止，得到的是：</p>
+<pre><code>P : [256, 512, 768]
+
+E : [7, 512, 768]</code></pre>
+<p>但接下来的超球面关联不能直接拿整张二维 Mask 当成实例向量来计算。</p>
+<p>所以需要先提取特征。</p>
+<h3>4.1 Mask Pooling：从 Pixel Embedding 中提取数据实例</h3>
+<p>输入：</p>
+<pre><code>Pixel Embedding:
+P : [256, 512, 768]
+
+Instance Masks:
+E : [7, 512, 768]</code></pre>
+<p>假设我们取 Query 1 的 Mask：</p>
+<pre><code>E[0] : [512, 768]</code></pre>
+<p>它表示 Query 1 认为哪些区域属于自己的实例。</p>
+<p>Mask Pooling 使用这个空间权重，从 P 中聚合对应区域的视觉特征。</p>
+<p>概念上，可以理解为加权聚合：</p>
+\[V_{\text{inst}}^i\approx\frac{\sum_{x,y}E_i(x,y)P(:,x,y)}{\sum_{x,y}E_i(x,y)}\]
+<p>这只是帮助理解 Mask Pooling 的加权聚合示意，论文没有明确给出实际 Pooling 的计算公式。</p>
+<p>输出变成一个实例特征向量：</p>
+<pre><code>V_inst_1 = [0.23, -0.12, 0.56, ..., 0.31]
+V_inst_2 = [0.41,  0.17, 0.25, ..., 0.08]
+V_inst_3 = ...</code></pre>
+<p>原来是整张图像的空间特征，现在变成了每个实例对应的一条特征向量。</p>
+<table><thead><tr><th>之前</th><th>现在</th></tr></thead><tbody><tr><td><code>[256, 512, 768]</code></td><td>每个实例一个特征向量</td></tr><tr><td>所有空间位置</td><td>一个实例的聚合视觉信息</td></tr><tr><td>Pixel Embedding</td><td>Instance Feature</td></tr></tbody></table>
+<h3>4.2 Bbox Crop：提取图例特征</h3>
+<p>另一条支路负责处理图例。</p>
+<p>例如图例区域：</p>
+<pre><code>┌─────────────────────┐
+│ ■ Blue    March     │
+│ ■ Green   May       │
+│ ■ Red     June      │
+└─────────────────────┘</code></pre>
+<p>通过 Bbox Crop，截取每个图例对应的局部区域。</p>
+<p>例如：</p>
+<pre><code>Crop 1 = 蓝色线段 + March
+Crop 2 = 绿色线段 + May
+Crop 3 = 红色线段 + June</code></pre>
+<p>这些局部图像区域被转换成图例特征：</p>
+<pre><code>V_leg_1 = [0.15, 0.42, ..., 0.31]
+V_leg_2 = [0.62, 0.08, ..., 0.21]
+V_leg_3 = [0.31, 0.52, ..., 0.18]</code></pre>
+<p>现在有两组向量：</p>
+<pre><code>数据实例特征：
+
+V_inst = [
+    V_inst_1,
+    V_inst_2,
+    V_inst_3,
+    ...
+]
+
+图例特征：
+
+V_leg = [
+    V_leg_1,
+    V_leg_2,
+    V_leg_3
+]</code></pre>
+<p>但此时模型还不能可靠地确定：</p>
+<pre><code>V_inst_1 → March ?
+V_inst_2 → May ?
+V_inst_3 → March ?</code></pre>
+<p>这就是下一步要解决的事情。</p>
+
+<h2>5. 超球面关联：从一组实例向量得到实例之间的关系</h2>
+<p>现在输入变成了：</p>
+<pre><code>数据实例：
+V_inst_1
+V_inst_2
+V_inst_3
+...
+
+图例：
+V_leg_1 = March
+V_leg_2 = May
+V_leg_3 = June</code></pre>
+<p>注意，这里的 <code>V_inst_1</code>、<code>V_inst_2</code> 不一定表示完整数据系列。它们首先是从局部 Mask 提取出来的实例碎片特征。</p>
+<p>例如：</p>
+<pre><code>V_inst_1 = March 左侧可见片段
+V_inst_2 = May 中间可见片段
+V_inst_3 = March 右侧可见片段</code></pre>
+<p>任务是建立：</p>
+<pre><code>V_inst_1 ───── V_inst_3
+     March</code></pre>
+<h3>5.1 Projection Head：把不同特征转换到同一个空间</h3>
+<p>原来的实例特征和图例特征都是普通向量：</p>
+<pre><code>V_inst_i = [0.23, -0.12, 0.56, ...]
+V_leg_j  = [0.15,  0.42, 0.31, ...]</code></pre>
+<p>它们经过同一个投影函数：</p>
+\[\phi(\cdot)\]
+<p>再进行 L2 Normalize：</p>
+\[z_i=\frac{\phi(V_{\text{inst}}^i)}{\|\phi(V_{\text{inst}}^i)\|_2}\]
+\[p_j=\frac{\phi(V_{\text{leg}}^j)}{\|\phi(V_{\text{leg}}^j)\|_2}\]
+<p>于是得到：</p>
+<pre><code>实例嵌入：
+
+z1 = [0.60, 0.20, 0.70, ...]
+z2 = [0.10, 0.85, 0.20, ...]
+z3 = [0.58, 0.23, 0.72, ...]
+
+图例嵌入：
+
+p1 = [0.62, 0.18, 0.69, ...]  # March
+p2 = [0.08, 0.88, 0.19, ...]  # May
+p3 = [0.31, 0.42, 0.81, ...]  # June</code></pre>
+<p>以上向量仅用于说明。</p>
+<p>现在，所有向量都在同一个 D 维单位超球面上：</p>
+\[z_i,p_j\in\mathbb{R}^d\]
+\[\|z_i\|_2=\|p_j\|_2=1\]
+<p>论文没有在正文中给出这个空间的具体维度 \(d\)。</p>
+<p>为什么要统一空间？</p>
+<p>因为原始数据实例特征和图例特征来自不同的视觉区域。通过共享投影头，它们被学习到一个共同的特征空间，可以直接比较方向相似性。</p>
+<h3>5.2 Triplet Loss：教会模型哪个图例才是正确的</h3>
+<p>接下来，模型需要学会：</p>
+<pre><code>March 的实例碎片应该接近 March 图例，
+而不是 May 或 June 图例。</code></pre>
+<p>对一个实例碎片：</p>
+<pre><code>Anchor   = z1
+Positive = p1  (March)
+Negative = p2  (May)</code></pre>
+<p>构造 Triplet：</p>
+\[(z_1,p_1,p_2)\]
+<p>希望：</p>
+\[d(z_1,p_1)+\alpha&lt;d(z_1,p_2)\]
+<p>其中距离采用平方欧氏距离。</p>
+<p>这时模型会受到训练损失的约束：</p>
+<ul><li>如果 Anchor 靠近 Positive，且与 Negative 保持足够距离，损失为零；</li><li>如果两者距离差不够，模型受到惩罚，调整映射特征。</li></ul>
+<p>这里需要明确：Triplet Loss 是模型训练时使用的监督目标，不是对每个新输入手工执行的一次最近邻分类。</p>
+<h3>5.3 Prototype Response：每个碎片对所有图例的响应</h3>
+<p>仅知道最近的一个图例还不够。</p>
+<p>论文进一步计算每个实例对所有图例的响应分布：</p>
+\[r_i^j=\frac{\exp(\tau\cos(z_i,p_j))}{\sum_m\exp(\tau\cos(z_i,p_m))}\]
+<p>假设有三个图例，得到下面的矩阵：</p>
+\[R=\begin{bmatrix}0.92&0.05&0.03\\0.08&0.87&0.05\\0.89&0.04&0.07\end{bmatrix}\]
+<p>它的实际含义：</p>
+<table><thead><tr><th>实例碎片</th><th>March</th><th>May</th><th>June</th></tr></thead><tbody><tr><td>Fragment 1</td><td>0.92</td><td>0.05</td><td>0.03</td></tr><tr><td>Fragment 2</td><td>0.08</td><td>0.87</td><td>0.05</td></tr><tr><td>Fragment 3</td><td>0.89</td><td>0.04</td><td>0.07</td></tr></tbody></table>
+<p>所以：</p>
+<pre><code>r1 = [0.92, 0.05, 0.03]
+r2 = [0.08, 0.87, 0.05]
+r3 = [0.89, 0.04, 0.07]</code></pre>
+<p>注意这里的 <code>r</code> 不是图像特征，而是<strong>每个实例对图例集合的响应分布</strong>。</p>
+<p>你可以把它理解成一个软语义标签。</p>
+<p>现在：</p>
+<ul><li>Fragment 1 和 Fragment 3 对 March 的响应都很高；</li><li>两者的语义响应模式也非常接近。</li></ul>
+<p>这为后面的跨区域关联提供了额外证据。</p>
+<h3>5.4 Association Weight：真正计算两个碎片是否相关</h3>
+<p>现在，模型对每个碎片已经拥有三种数据：</p>
+<pre><code>Fragment 1:
+    z1    # 实例嵌入
+    r1    # 图例响应分布
+    g1    # 几何结构描述
+
+Fragment 3:
+    z3
+    r3
+    g3</code></pre>
+<p>其中 \(g_i\) 是论文描述的结构特征，包含：</p>
+<ul><li>Endpoints：端点；</li><li>Direction：方向；</li><li>Curvature：曲率。</li></ul>
+<p>例如，一个折线碎片的几何信息可以直观地表示为：</p>
+<pre><code>g1:
+    start = (0.10, 0.70)
+    end   = (0.35, 0.45)
+    direction = ...
+    curvature = ...
+
+g3:
+    start = (0.65, 0.30)
+    end   = (0.90, 0.15)
+    direction = ...
+    curvature = ...</code></pre>
+<p>这是几何描述的概念示例，不是论文规定的实际向量格式。论文没有给出 \(g_i\) 的具体编码维度或计算算法。</p>
+<p>然后计算：</p>
+\[\boxed{a_{i,k}=0.5\,\operatorname{sim}(g_i,g_k)+0.3\,\cos(z_i,z_k)+0.2\,\cos(r_i,r_k)}\]
+<p>注意，三个相似度分别比较三个不同层面的数据：</p>
+<table><thead><tr><th>比较对象</th><th>比较什么</th><th>意义</th></tr></thead><tbody><tr><td>\(g_i,g_k\)</td><td>几何描述</td><td>能不能合理接续</td></tr><tr><td>\(z_i,z_k\)</td><td>实例嵌入</td><td>是否具有相似的实例特征</td></tr><tr><td>\(r_i,r_k\)</td><td>图例响应</td><td>是否对应相同的语义系列</td></tr></tbody></table>
+<p>假设现在比较 Fragment 1 和 Fragment 3：</p>
+<pre><code>几何相似度 = 0.90
+嵌入相似度 = 0.85
+响应相似度 = 0.95</code></pre>
+<p>那么：</p>
+\[a_{1,3}=0.5(0.90)+0.3(0.85)+0.2(0.95)=0.89\]
+<p>这个值说明两者具有较强的关联证据。</p>
+<p>再比较 Fragment 1 和 Fragment 2：</p>
+<pre><code>几何相似度 = 0.20
+嵌入相似度 = 0.15
+响应相似度 = 0.18</code></pre>
+\[a_{1,2}=0.18\]
+<p>两者的关联证据明显更弱。</p>
+<p>这些数字均为演示计算，不是论文实测结果。</p>
+<p><strong>这里才是 Instance Tracking 的核心：模型不是只靠颜色或者位置连接线段，而是综合几何、视觉特征和语义响应判断关联。</strong></p>
+<h3>5.5 Iterative Aggregation：利用关联关系更新实例表示</h3>
+<p>经过前一步，每两个碎片之间都有了关联权重。</p>
+<p>可以把它们整理成一张关联矩阵：</p>
+\[A=\begin{bmatrix}1&0.18&0.89\\0.18&1&0.12\\0.89&0.12&1\end{bmatrix}\]
+<table><thead><tr><th></th><th>Fragment 1</th><th>Fragment 2</th><th>Fragment 3</th></tr></thead><tbody><tr><td>Fragment 1</td><td>1</td><td>0.18</td><td>0.89</td></tr><tr><td>Fragment 2</td><td>0.18</td><td>1</td><td>0.12</td></tr><tr><td>Fragment 3</td><td>0.89</td><td>0.12</td><td>1</td></tr></tbody></table>
+<p>现在模型可以利用关联权重更新实例特征：</p>
+\[z_i^{(t+1)}=\operatorname{Norm}\left(z_i^{(t)}+\sum_{k\in N(i)}a_{i,k}z_k^{(t)}\right)\]
+<p>什么意思？</p>
+<p>假设更新 Fragment 1：</p>
+<pre><code>原始特征：
+    z1
+
+邻居：
+    z2，权重 0.18
+    z3，权重 0.89</code></pre>
+<p>那么：</p>
+<pre><code>更新前：
+    z1
+
+更新信息：
+    z1 + 0.18*z2 + 0.89*z3
+
+更新后：
+    归一化后的新 z1</code></pre>
+<p>因为 Fragment 3 与 Fragment 1 的关联权重较高，所以 Fragment 3 对 Fragment 1 的表示更新贡献更大。</p>
+<p>迭代聚合后，属于同一数据系列的碎片能够形成更加一致的实例表示。</p>
+<p>这里需要注意：论文给出了更新公式，但没有明确披露邻居集合 \(N(i)\) 的具体构建算法、迭代次数以及推理时的终止规则。</p>
+
+<h2>6. 最后：这些实例数据怎样变成 LLM 的输入？</h2>
+<p>现在已经有了三类信息：</p>
+<pre><code>① Global Visual Tokens
+
+   X_global
+   [L, D_LLM]
+
+② Aligned Instance Semantics
+
+   包含实例结构与语义对齐信息
+
+③ User Text Query
+
+   用户的问题</code></pre>
+<p>论文将它们组织为：</p>
+\[X=[X_{\text{global vision}},X_{\text{inst}},X_{\text{text query}}]\]
+<p>这里有一个需要特别说明的细节：</p>
+<p>论文没有明确给出 <code>X_inst</code> 从关联后的实例表示转换成 LLM Token 的具体代码、投影公式、维度和序列化规则。</p>
+<p>所以不能直接断言它就是把 \(z_i\)、\(r_i\)、\(g_i\) 简单拼接起来。</p>
+<p>可以确定的是，最终的实例 Token 携带实例级结构与语义信息，与全局视觉 Token、用户问题 Token 一起输入 LLM。</p>
+<p>LLM 最终负责根据这些视觉证据理解问题并生成答案。</p>
+
+<h2>7. 整篇论文的数据格式速查表</h2>
+<p>这是理解 Figure 2 最值得保留的一张表。以后看论文代码，可以按照这些对象追踪。</p>
+<table><thead><tr><th>阶段</th><th>数据对象</th><th>形状</th><th>实际内容</th></tr></thead><tbody>
+<tr><td>输入</td><td>\(I\)</td><td><code>[3,H,W]</code></td><td>RGB 图像</td></tr>
+<tr><td>ViT</td><td>\(T\)</td><td><code>[L,D]</code></td><td>Patch 特征序列</td></tr>
+<tr><td>全局路径</td><td>\(X_{global}\)</td><td><code>[L,D_LLM]</code></td><td>全局视觉 Token</td></tr>
+<tr><td>特征金字塔</td><td>\(F\)</td><td>4 个空间特征图</td><td>多尺度视觉信息</td></tr>
+<tr><td>Pixel Decoder</td><td>\(P\)</td><td><code>[C,H,W]</code></td><td>每个像素位置的特征</td></tr>
+<tr><td>Query Decoder</td><td>\(Q'</td><td><code>[N,d_q]</code></td><td>包含图像信息的实例查询</td></tr>
+<tr><td>Mask Embedding</td><td>\(M\)</td><td><code>[N,C]</code></td><td>每个实例的像素匹配向量</td></tr>
+<tr><td>Mask Generation</td><td>\(E\)</td><td><code>[N,H,W]</code></td><td>每个实例的空间响应图</td></tr>
+<tr><td>Mask Pooling</td><td>\(V_{inst}\)</td><td>每个实例一个向量</td><td>数据实例视觉特征</td></tr>
+<tr><td>Bbox Crop</td><td>\(V_{leg}\)</td><td>每个图例一个向量</td><td>图例视觉特征</td></tr>
+<tr><td>几何描述</td><td>\(g_i\)</td><td>未披露</td><td>端点、方向、曲率等</td></tr>
+<tr><td>超球面投影</td><td>\(z_i,p_j\)</td><td><code>[d_h]</code></td><td>归一化实例和图例向量</td></tr>
+<tr><td>语义响应</td><td>\(r_i\)</td><td><code>[K]</code></td><td>对 K 个图例的响应分布</td></tr>
+<tr><td>关联权重</td><td>\(a_{i,k}\)</td><td>标量 / 关联矩阵</td><td>两个碎片的关联程度</td></tr>
+<tr><td>特征更新</td><td>\(z_i^{(t+1)}\)</td><td><code>[d_h]</code></td><td>更新后的实例表示</td></tr>
+<tr><td>LLM 输入</td><td>\(X\)</td><td>Token 序列</td><td>全局视觉 + 实例结构语义 + 问题</td></tr>
+</tbody></table>
+<p>这里的形状是按论文公式整理的符号形式。示例中的 512×768、256 通道等是讲解用参数，并非论文公布的配置。</p>
+
+<h2>8. 你现在应该建立的三个认识</h2>
+<p><strong>第一，Mask 是什么？</strong></p>
+<p>它是一个二维空间响应图：</p>
+<pre><code>E_i[y, x] = 0.92</code></pre>
+<p>表示位置 <code>(y,x)</code> 的视觉特征高度符合第 i 个实例 Query。</p>
+<p>不是文本标签，也不是一条折线的数值数组。</p>
+<p><strong>第二，Instance Feature 是什么？</strong></p>
+<p>它是从 Mask 对应的像素特征中聚合出来的向量：</p>
+<pre><code>V_inst_i = [0.23, -0.12, 0.56, ...]</code></pre>
+<p>它是实例的视觉表示，不再是二维图像。</p>
+<p><strong>第三，Association 是什么？</strong></p>
+<p>它不是直接把两张 Mask 合并，而是比较两个实例碎片的：</p>
+<pre><code>几何描述 g
+实例特征 z
+图例响应 r</code></pre>
+<p>计算关联权重，再更新实例特征，使属于同一个数据系列的碎片保持一致的实例身份。</p>
+<p>这也是论文标题中 Instance Tracking 的具体含义。</p>
+<p><strong>最后纠正一个容易产生的误解：</strong> OccluChart 不是先生成一张完全去遮挡的图表，再让 LLM 识别。它主要恢复的是实例级特征、空间归属和语义关联，并将它们作为额外结构化证据提供给 LLM。</p>
+</main></body></html>
