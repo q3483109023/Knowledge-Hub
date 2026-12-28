@@ -121,10 +121,10 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 </div>
 <div class="diagram">
 <div class="node">真实数据分布<br>p_data(x<sub>0</sub>)</div><div class="arrow">←</div>
-<div class="node">学习反向转移<br>pθ(x<sub>t−1</sub>|x<sub>t</sub>)</div><div class="arrow">←</div>
+<div class="node">学习反向转移<br>p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)</div><div class="arrow">←</div>
 <div class="node dark">标准高斯先验<br>p(x<sub>T</sub>)=N(0,I)</div>
 </div>
-<figcaption>上行为已知的前向扩散 q；下行为需要学习的反向生成 pθ。两条过程方向相反，但不是简单地把同一个公式倒过来。</figcaption>
+<figcaption>上行为已知的前向扩散 q；下行为需要学习的反向生成 p<sub>θ</sub>。两条过程方向相反，但不是简单地把同一个公式倒过来。</figcaption>
 </div>
 <p>前向过程回答：“如何把数据逐步变成噪声？”反向过程回答：“如何从噪声逐步生成符合数据分布的样本？”前向过程是人工规定的概率链；模型真正需要学习的是反向过程中的条件分布。</p>
 
@@ -140,8 +140,8 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <tr><td>ᾱ<sub>t</sub></td><td>ᾱ<sub>t</sub> = ∏<sub>s=1</sub><sup>t</sup> α<sub>s</sub></td><td>从起点到第 t 步的累计信号保留量</td></tr>
 <tr><td>ε / ε<sub>t</sub></td><td>ε∼N(0,I)</td><td>标准高斯噪声，均值 0、协方差 I</td></tr>
 <tr><td>q</td><td>固定的前向分布</td><td>人为规定的加噪过程</td></tr>
-<tr><td>pθ</td><td>参数为 θ 的反向模型</td><td>学习如何从噪声恢复数据</td></tr>
-<tr><td>μθ、Σθ</td><td>反向高斯分布的均值和协方差</td><td>去噪方向与反向随机性</td></tr>
+<tr><td>p<sub>θ</sub></td><td>参数为 θ 的反向模型</td><td>学习如何从噪声恢复数据</td></tr>
+<tr><td>μ<sub>θ</sub>、Σ<sub>θ</sub></td><td>反向高斯分布的均值和协方差</td><td>去噪方向与反向随机性</td></tr>
 <tr><td>β̃<sub>t</sub></td><td>β̃<sub>t</sub> = β<sub>t</sub>(1−ᾱ<sub>t−1</sub>)/(1−ᾱ<sub>t</sub>)</td><td>给定 x<sub>0</sub> 和 x<sub>t</sub> 时真实后验的方差</td></tr>
 </tbody>
 </table>
@@ -259,10 +259,10 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>生成时需要走相反方向：</p>
 <div class="equation">x<sub>T</sub> → x<sub>T</sub><sub>−1</sub> → … → x<sub>1</sub> → x<sub>0</sub></div>
 <p>定义反向模型：</p>
-<div class="equation major">pθ(x<sub>0</sub>:<sub>T</sub>) = p(x<sub>T</sub>) ∏<sub>t=1</sub><sub>T</sub> pθ(x<sub>t−1</sub> | x<sub>t</sub>)</div>
+<div class="equation major">p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>) = p(x<sub>T</sub>) ∏<sub>t=1</sub><sub>T</sub> p<sub>θ</sub>(x<sub>t−1</sub> | x<sub>t</sub>)</div>
 <p>其中终点先验通常固定为 p(x<sub>T</sub>)=N(0,I)，每一步反向转移由神经网络参数 θ 决定。一般将它建模为高斯分布：</p>
-<div class="equation">pθ(x<sub>t−1</sub> | x<sub>t</sub>) = N(x<sub>t−1</sub> ; μθ(x<sub>t</sub>,t), Σθ(x<sub>t</sub>,t))</div>
-<p>μθ 表示模型认为应该往哪个方向去噪；Σθ 决定反向采样时的随机性。课件第 34–37 页先以这个一般形式讲反向概率模型。</p>
+<div class="equation">p<sub>θ</sub>(x<sub>t−1</sub> | x<sub>t</sub>) = N(x<sub>t−1</sub> ; μ<sub>θ</sub>(x<sub>t</sub>,t), Σ<sub>θ</sub>(x<sub>t</sub>,t))</div>
+<p>μ<sub>θ</sub> 表示模型认为应该往哪个方向去噪；Σ<sub>θ</sub> 决定反向采样时的随机性。课件第 34–37 页先以这个一般形式讲反向概率模型。</p>
 
 <h3>5.2 为什么不能直接把前向公式倒过来？</h3>
 <p>前向转移给出的是 q(x<sub>t</sub>|x<sub>t−1</sub>)。我们需要的却是 q(x<sub>t−1</sub>|x<sub>t</sub>)。根据贝叶斯公式：</p>
@@ -274,33 +274,33 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>本节是整套理论的概率学习目标。课件第 20–24、35–36 页先从最大似然出发，再把目标拆成每一步的 KL 散度。</p>
 
 <h3>6.1 我们真正想最大化什么？</h3>
-<p>训练样本 x<sub>0</sub> 来自真实数据集。生成模型希望提高训练样本在模型下的概率 pθ(x<sub>0</sub>)，即最大化对数似然：</p>
-<div class="equation">maxθ log pθ(x<sub>0</sub>)</div>
+<p>训练样本 x<sub>0</sub> 来自真实数据集。生成模型希望提高训练样本在模型下的概率 p<sub>θ</sub>(x<sub>0</sub>)，即最大化对数似然：</p>
+<div class="equation">maxθ log p<sub>θ</sub>(x<sub>0</sub>)</div>
 <p>但反向模型带有隐藏变量 x<sub>1</sub>,…,x<sub>T</sub>。观察到 x<sub>0</sub> 时，模型的边缘似然必须把这些中间变量积分掉：</p>
-<div class="equation">pθ(x<sub>0</sub>) = ∫ pθ(x<sub>0</sub>:<sub>T</sub>) dx<sub>1</sub>:<sub>T</sub></div>
+<div class="equation">p<sub>θ</sub>(x<sub>0</sub>) = ∫ p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>) dx<sub>1</sub>:<sub>T</sub></div>
 <p>这个高维积分一般难以直接计算，因此引入一个已知的辅助分布 q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)，也就是前向扩散分布。</p>
 
 <h3>6.2 引入 q 并使用 Jensen 不等式</h3>
 <p>在积分中乘上并除以 q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)：</p>
-<div class="equation eq-left">pθ(x<sub>0</sub>)<br>
-= ∫ q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>) · [pθ(x<sub>0</sub>:<sub>T</sub>) / q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)] dx<sub>1</sub>:<sub>T</sub><br>
-= E<sub>q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)</sub>[pθ(x<sub>0</sub>:<sub>T</sub>) / q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)]</div>
-<p>对数函数 log 是凹函数，Jensen 不等式给出 log E[Y] ≥ E[log Y]。令 Y=pθ(x<sub>0</sub>:<sub>T</sub>)/q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)，得到：</p>
-<div class="equation major">log pθ(x<sub>0</sub>) ≥ E<sub>q</sub>[ log pθ(x<sub>0</sub>:<sub>T</sub>) − log q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>) ]</div>
+<div class="equation eq-left">p<sub>θ</sub>(x<sub>0</sub>)<br>
+= ∫ q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>) · [p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>) / q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)] dx<sub>1</sub>:<sub>T</sub><br>
+= E<sub>q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)</sub>[p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>) / q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)]</div>
+<p>对数函数 log 是凹函数，Jensen 不等式给出 log E[Y] ≥ E[log Y]。令 Y=p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>)/q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)，得到：</p>
+<div class="equation major">log p<sub>θ</sub>(x<sub>0</sub>) ≥ E<sub>q</sub>[ log p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>) − log q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>) ]</div>
 <p>右侧称为 evidence lower bound，简称 ELBO（证据下界）。最大化这个下界，可以间接提高对数似然。</p>
 <p>如果改写成最小化负对数似然，则不等号方向反过来：</p>
-<div class="equation major">−log pθ(x<sub>0</sub>) ≤ E<sub>q</sub>[ −log pθ(x<sub>0</sub>:<sub>T</sub>) + log q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>) ]</div>
+<div class="equation major">−log p<sub>θ</sub>(x<sub>0</sub>) ≤ E<sub>q</sub>[ −log p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>) + log q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>) ]</div>
 <p>右侧就是负 ELBO。后面把它记为 L<sub>VLB</sub>。</p>
 
 <h3>6.3 展开两个联合分布</h3>
 <p>前向过程和反向过程均为马尔可夫链：</p>
 <div class="split">
 <div class="mini"><strong>前向联合条件分布</strong><div class="equation">q(x<sub>1</sub>:<sub>T</sub>|x<sub>0</sub>)=∏<sub>t=1</sub><sub>T</sub> q(x<sub>t</sub>|x<sub>t−1</sub>)</div></div>
-<div class="mini"><strong>反向联合分布</strong><div class="equation">pθ(x<sub>0</sub>:<sub>T</sub>)=p(x<sub>T</sub>)∏<sub>t=1</sub><sub>T</sub>pθ(x<sub>t−1</sub>|x<sub>t</sub>)</div></div>
+<div class="mini"><strong>反向联合分布</strong><div class="equation">p<sub>θ</sub>(x<sub>0</sub>:<sub>T</sub>)=p(x<sub>T</sub>)∏<sub>t=1</sub><sub>T</sub>p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)</div></div>
 </div>
 <p>将它们代入负 ELBO：</p>
 <div class="equation eq-left">L<sub>VLB</sub> = E<sub>q</sub>[ −log p(x<sub>T</sub>)<br>
-− Σ<sub>t=1</sub><sub>T</sub> log pθ(x<sub>t−1</sub>|x<sub>t</sub>)<br>
+− Σ<sub>t=1</sub><sub>T</sub> log p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)<br>
 + Σ<sub>t=1</sub><sub>T</sub> log q(x<sub>t</sub>|x<sub>t−1</sub>) ]</div>
 <p>这已经把整体目标变成了一系列逐步转移项。再用贝叶斯关系，把每个前向条件转移与“给定 x<sub>0</sub>、x<sub>t</sub> 时的真实反向后验”联系起来，就能整理成 KL 项。</p>
 
@@ -311,14 +311,14 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <p>将负 ELBO 按时间步整理后，可得课件第 35–36 页的分解：</p>
 <div class="equation major eq-left">L<sub>VLB</sub> = E<sub>q</sub>[ L<sub>T</sub> + Σ<sub>t=2</sub><sub>T</sub> L<sub>t−1</sub> + L<sub>0</sub> ]</div>
 <div class="equation eq-left">L<sub>T</sub> = D<sub>KL</sub>( q(x<sub>T</sub>|x<sub>0</sub>) ‖ p(x<sub>T</sub>) )</div>
-<div class="equation eq-left">L<sub>t−1</sub> = D<sub>KL</sub>( q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) ‖ pθ(x<sub>t−1</sub>|x<sub>t</sub>) )，　t=2,…,T</div>
-<div class="equation eq-left">L<sub>0</sub> = −log pθ(x<sub>0</sub>|x<sub>1</sub>)</div>
+<div class="equation eq-left">L<sub>t−1</sub> = D<sub>KL</sub>( q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) ‖ p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) )，　t=2,…,T</div>
+<div class="equation eq-left">L<sub>0</sub> = −log p<sub>θ</sub>(x<sub>0</sub>|x<sub>1</sub>)</div>
 <p>三类损失各自的意义：</p>
 <table>
 <thead><tr><th>项</th><th>比较对象</th><th>作用</th></tr></thead>
 <tbody>
 <tr><td>L<sub>T</sub></td><td>终点前向分布 q(x<sub>T</sub>|x<sub>0</sub>) 与固定先验 p(x<sub>T</sub>)</td><td>要求加噪终点与标准高斯先验匹配</td></tr>
-<tr><td>L<sub>t−1</sub></td><td>真实反向后验 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 与学习分布 pθ(x<sub>t−1</sub>|x<sub>t</sub>)</td><td>逐步训练模型学会反向去噪</td></tr>
+<tr><td>L<sub>t−1</sub></td><td>真实反向后验 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 与学习分布 p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)</td><td>逐步训练模型学会反向去噪</td></tr>
 <tr><td>L<sub>0</sub></td><td>最后一步的重建 / 解码似然</td><td>约束 x<sub>1</sub> 到 x<sub>0</sub> 的最终数据重建</td></tr>
 </tbody>
 </table>
@@ -375,7 +375,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 </div>
 
 <h2 id="epsilon">8. 噪声参数化与 MSE 目标</h2>
-<p>DDPM（Ho et al., 2020）的关键做法不是让网络直接输出完整的反向均值 μθ，而是让网络预测噪声 εθ(x<sub>t</sub>,t)，再用固定公式把噪声预测转换成反向均值。下面逐步推导。</p>
+<p>DDPM（Ho et al., 2020）的关键做法不是让网络直接输出完整的反向均值 μ<sub>θ</sub>，而是让网络预测噪声 ε<sub>θ</sub>(x<sub>t</sub>,t)，再用固定公式把噪声预测转换成反向均值。下面逐步推导。</p>
 
 <h3>8.1 先把前向闭式公式解出 ε</h3>
 <p>前向闭式公式：</p>
@@ -397,35 +397,35 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 
 <h3>8.3 用神经网络预测噪声</h3>
 <p>生成时没有真实 ε，但可以训练网络估计：</p>
-<div class="equation">εθ = εθ(x<sub>t</sub>,t)</div>
-<p>将真实 ε 换成预测 εθ，就定义了模型的反向均值：</p>
-<div class="equation major">μθ(x<sub>t</sub>,t) = 1/√α<sub>t</sub> · [ x<sub>t</sub> − β<sub>t</sub>/√(1−ᾱ<sub>t</sub>) · εθ(x<sub>t</sub>,t) ]</div>
+<div class="equation">ε<sub>θ</sub> = ε<sub>θ</sub>(x<sub>t</sub>,t)</div>
+<p>将真实 ε 换成预测 ε<sub>θ</sub>，就定义了模型的反向均值：</p>
+<div class="equation major">μ<sub>θ</sub>(x<sub>t</sub>,t) = 1/√α<sub>t</sub> · [ x<sub>t</sub> − β<sub>t</sub>/√(1−ᾱ<sub>t</sub>) · ε<sub>θ</sub>(x<sub>t</sub>,t) ]</div>
 <p>所以网络本身的输出形状通常与 x<sub>t</sub> 相同：输入一张带噪图像，输出每个像素 / 通道位置的噪声估计。后续反向采样由这个噪声估计计算均值，再根据方差采样出 x<sub>t−1</sub>。</p>
 
 <h3>8.4 从 KL 散度推到加权噪声 MSE</h3>
 <p>ELBO 的中间项是：</p>
-<div class="equation">L<sub>t−1</sub> = D<sub>KL</sub>( q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) ‖ pθ(x<sub>t−1</sub>|x<sub>t</sub>) )</div>
+<div class="equation">L<sub>t−1</sub> = D<sub>KL</sub>( q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) ‖ p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) )</div>
 <p>真实后验与模型分布都是高斯。设：</p>
-<div class="equation">q = N(μ̃<sub>t</sub>, β̃<sub>t</sub>I)，　pθ = N(μθ, σ<sub>t</sub><sup>2</sup>I)</div>
+<div class="equation">q = N(μ̃<sub>t</sub>, β̃<sub>t</sub>I)，　p<sub>θ</sub> = N(μ<sub>θ</sub>, σ<sub>t</sub><sup>2</sup>I)</div>
 <p>两个 d 维高斯分布的 KL 散度为：</p>
 <div class="equation eq-left">D<sub>KL</sub>(N(m<sub>1</sub>,S<sub>1</sub>)‖N(m<sub>2</sub>,S<sub>2</sub>))<br>
 = ½[ tr(S<sub>2</sub><sup>−1</sup>S<sub>1</sub>) + (m<sub>2</sub>−m<sub>1</sub>)ᵀS<sub>2</sub><sup>−1</sup>(m<sub>2</sub>−m<sub>1</sub>) − d + log(|S<sub>2</sub>|/|S<sub>1</sub>|) ]</div>
-<p>在这里，模型方差 σ<sub>t</sub><sup>2</sup>I 是固定的或单独参数化的。对于优化均值网络 θ 的部分，trace、log-determinant 等项不含 μθ；真正依赖 μθ 的项是：</p>
-<div class="equation">L<sub>t−1</sub> = 1/(2σ<sub>t</sub><sup>2</sup>) · E[ || μ̃<sub>t</sub>−μθ ||<sup>2</sup> ] + 与均值无关的常数</div>
+<p>在这里，模型方差 σ<sub>t</sub><sup>2</sup>I 是固定的或单独参数化的。对于优化均值网络 θ 的部分，trace、log-determinant 等项不含 μ<sub>θ</sub>；真正依赖 μ<sub>θ</sub> 的项是：</p>
+<div class="equation">L<sub>t−1</sub> = 1/(2σ<sub>t</sub><sup>2</sup>) · E[ || μ̃<sub>t</sub>−μ<sub>θ</sub> ||<sup>2</sup> ] + 与均值无关的常数</div>
 <p>把第 8.2 节和第 8.3 节的均值分别代入：</p>
-<div class="equation eq-left">μ̃<sub>t</sub>−μθ<br>
-= 1/√α<sub>t</sub> · [ −β<sub>t</sub> ε/√(1−ᾱ<sub>t</sub>) + β<sub>t</sub> εθ/√(1−ᾱ<sub>t</sub>) ]<br>
-= β<sub>t</sub>/[√α<sub>t</sub>√(1−ᾱ<sub>t</sub>)] · (εθ−ε)</div>
+<div class="equation eq-left">μ̃<sub>t</sub>−μ<sub>θ</sub><br>
+= 1/√α<sub>t</sub> · [ −β<sub>t</sub> ε/√(1−ᾱ<sub>t</sub>) + β<sub>t</sub> ε<sub>θ</sub>/√(1−ᾱ<sub>t</sub>) ]<br>
+= β<sub>t</sub>/[√α<sub>t</sub>√(1−ᾱ<sub>t</sub>)] · (ε<sub>θ</sub>−ε)</div>
 <p>平方范数：</p>
-<div class="equation">||μ̃<sub>t</sub>−μθ||<sup>2</sup> = β<sub>t</sub><sup>2</sup>/[α<sub>t</sub>(1−ᾱ<sub>t</sub>)] · ||ε−εθ(x<sub>t</sub>,t)||<sup>2</sup></div>
+<div class="equation">||μ̃<sub>t</sub>−μ<sub>θ</sub>||<sup>2</sup> = β<sub>t</sub><sup>2</sup>/[α<sub>t</sub>(1−ᾱ<sub>t</sub>)] · ||ε−ε<sub>θ</sub>(x<sub>t</sub>,t)||<sup>2</sup></div>
 <p>所以逐步 KL 中与网络参数有关的部分为：</p>
-<div class="equation major">L<sub>t−1</sub> = λ<sub>t</sub> · E[ ||ε−εθ(x<sub>t</sub>,t)||<sup>2</sup> ] + const</div>
+<div class="equation major">L<sub>t−1</sub> = λ<sub>t</sub> · E[ ||ε−ε<sub>θ</sub>(x<sub>t</sub>,t)||<sup>2</sup> ] + const</div>
 <div class="equation">λ<sub>t</sub> = β<sub>t</sub><sup>2</sup> / [2σ<sub>t</sub><sup>2</sup> α<sub>t</sub>(1−ᾱ<sub>t</sub>)]</div>
 <p>这就解释了：噪声预测 MSE 并不是凭空选择的损失，而是高斯反向分布的 KL 项在特定参数化下化简得到的平方误差。若 σ<sub>t</sub><sup>2</sup> 选择为 β<sub>t</sub> 或 β̃<sub>t</sub>，权重 λ<sub>t</sub> 会随时间步变化。</p>
 
 <h3>8.5 为什么论文和实践还常用简化目标？</h3>
 <p>原始变分目标会为不同时间步带上 λ<sub>t</sub> 权重。Ho et al. 发现，直接使用不带该权重的简单目标也能取得良好效果，因而常采用：</p>
-<div class="equation major">L<sub>simple</sub> = E<sub>x<sub>0</sub>,t,ε</sub>[ || ε−εθ( √ᾱ<sub>t</sub>x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)ε, t ) ||<sup>2</sup> ]</div>
+<div class="equation major">L<sub>simple</sub> = E<sub>x<sub>0</sub>,t,ε</sub>[ || ε−ε<sub>θ</sub>( √ᾱ<sub>t</sub>x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)ε, t ) ||<sup>2</sup> ]</div>
 <p>其中 x<sub>0</sub> 从数据集采样，t 从 {1,…,T} 均匀采样，ε∼N(0,I)。这称为 simplified noise-prediction objective。</p>
 <div class="callout amber">
 <strong>重要区别：</strong>L<sub>VLB</sub> 是由最大似然 / ELBO 推导出来的、带有各时间步权重和边界项的目标；L<sub>simple</sub> 是 DDPM 实践中常用的简化噪声 MSE。它们相关，但不能说二者在数学上完全相同。若要做严格似然估计，应回到完整的变分目标。
@@ -438,7 +438,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding-top:16px;color:v
 <li>为批次中的样本随机采样时间步 t。</li>
 <li>采样与 x<sub>0</sub> 形状相同的标准高斯噪声 ε。</li>
 <li>用闭式公式构造 x<sub>t</sub>，不必逐步执行 t 次加噪。</li>
-<li>把 (x<sub>t</sub>,t) 输入去噪网络，得到 εθ(x<sub>t</sub>,t)。</li>
+<li>把 (x<sub>t</sub>,t) 输入去噪网络，得到 ε<sub>θ</sub>(x<sub>t</sub>,t)。</li>
 <li>计算预测噪声和真实噪声的 MSE。</li>
 <li>反向传播，只更新网络参数 θ。</li>
 </ol>
@@ -506,7 +506,7 @@ def q_sample(x0, t, noise):
 <p>此训练步骤对应的数学式为：</p>
 <div class="equation">t∼Uniform({1,…,T})；　ε∼N(0,I)</div>
 <div class="equation">x<sub>t</sub> = √ᾱ<sub>t</sub>x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)ε</div>
-<div class="equation">θ ← optimizer_step( ∇θ ||ε−εθ(x<sub>t</sub>,t)||<sup>2</sup> )</div>
+<div class="equation">θ ← optimizer_step( ∇θ ||ε−ε<sub>θ</sub>(x<sub>t</sub>,t)||<sup>2</sup> )</div>
 <p>实际代码使用 0 起始索引，所以 t 的数值范围是 0,…,T−1；对应数学时间步要加 1。这只是编程索引和数学记号的差异。</p>
 
 <h3>9.5 训练中为什么不执行完整 T 步？</h3>
@@ -515,7 +515,7 @@ def q_sample(x0, t, noise):
 <h2 id="network">10. 去噪网络：MLP、CNN 与 U-Net</h2>
 <h3>10.1 网络输入为什么是 (x<sub>t</sub>,t)？</h3>
 <p>同一张图像在不同时间步的噪声程度不同，正确的处理方式也不同。模型如果只看到 x<sub>t</sub>，不知道它来自低噪声阶段还是接近纯噪声阶段，就难以判断应当保留多少细节、去除多少扰动。因此时间步 t 是条件变量，网络使用：</p>
-<div class="equation major">εθ(x<sub>t</sub>,t)</div>
+<div class="equation major">ε<sub>θ</sub>(x<sub>t</sub>,t)</div>
 <p>课件第 28 页展示了 TimeAppender：将时间步扩展到批次中的每个样本，并与输入向量拼接，再交给 MLP。第 31 页的简单 CNN 示例则把时间信息作为额外通道输入。它们是教学用的简单条件注入方式。</p>
 <pre><code>class TimeAppender(torch.nn.Module):
     def forward(self, inputs):
@@ -536,7 +536,7 @@ def q_sample(x0, t, noise):
 <p>随后通过 MLP 得到时间嵌入 e<sub>t</sub>。时间嵌入提供连续、可学习的噪声等级条件；不同模块都能据此调整特征处理。</p>
 
 <h3>10.3 U-Net 的整体结构</h3>
-<p>课件第 37 页强调使用 image-to-image translation 网络，例如 U-Net。U-Net 输入带噪图像，输出与输入同空间尺度的预测结果；网络在不同时间步共享同一套权重，但通过 t 条件改变行为。若采用 DDPM 的噪声参数化，U-Net 的输出是 εθ，而不是直接输出一个完整的清晰图像。</p>
+<p>课件第 37 页强调使用 image-to-image translation 网络，例如 U-Net。U-Net 输入带噪图像，输出与输入同空间尺度的预测结果；网络在不同时间步共享同一套权重，但通过 t 条件改变行为。若采用 DDPM 的噪声参数化，U-Net 的输出是 ε<sub>θ</sub>，而不是直接输出一个完整的清晰图像。</p>
 <div class="figure">
 <div class="diagram">
 <div class="node"><strong>输入 x<sub>t</sub></strong><br>H×W</div><div class="arrow">→</div>
@@ -546,7 +546,7 @@ def q_sample(x0, t, noise):
 <div class="arrow">→</div>
 <div class="node dark"><strong>Decoder</strong><br>上采样<br>融合 skip 特征</div>
 <div class="arrow">→</div>
-<div class="node"><strong>输出 εθ</strong><br>H×W</div>
+<div class="node"><strong>输出 ε<sub>θ</sub></strong><br>H×W</div>
 </div>
 <figcaption>U-Net 的信息流：编码器压缩空间分辨率并提取语义特征，解码器恢复分辨率，跳跃连接把对应尺度的细节送回解码器。</figcaption>
 </div>
@@ -571,8 +571,8 @@ def q_sample(x0, t, noise):
 <table>
 <thead><tr><th>描述层次</th><th>输入</th><th>输出</th><th>含义</th></tr></thead>
 <tbody>
-<tr><td>一般反向概率模型</td><td>(x<sub>t</sub>,t)</td><td>μθ 或分布参数</td><td>直接参数化 pθ(x<sub>t−1</sub>|x<sub>t</sub>)</td></tr>
-<tr><td>DDPM 噪声重参数化</td><td>(x<sub>t</sub>,t)</td><td>εθ(x<sub>t</sub>,t)</td><td>预测加入前向样本的噪声，再由固定公式算 μθ</td></tr>
+<tr><td>一般反向概率模型</td><td>(x<sub>t</sub>,t)</td><td>μ<sub>θ</sub> 或分布参数</td><td>直接参数化 p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)</td></tr>
+<tr><td>DDPM 噪声重参数化</td><td>(x<sub>t</sub>,t)</td><td>ε<sub>θ</sub>(x<sub>t</sub>,t)</td><td>预测加入前向样本的噪声，再由固定公式算 μ<sub>θ</sub></td></tr>
 </tbody>
 </table>
 <p>课件第 37 页先用“输入 x<sub>t</sub>、输出 x<sub>t−1</sub>”的直观图介绍一般图像到图像网络；第 39 页再说明 DDPM 将冗余的完整反向均值预测改写成噪声残差预测。两页不是相互矛盾，而是从一般建模到特定参数化的递进。</p>
@@ -581,13 +581,13 @@ def q_sample(x0, t, noise):
 <h3>11.1 从高斯噪声开始</h3>
 <p>训练完之后，生成不再从真实图像 x<sub>0</sub> 开始，而是从终点先验采样：</p>
 <div class="equation major">x<sub>T</sub> ∼ N(0,I)</div>
-<p>然后从 t=T 递减到 1，每次调用去噪网络，构造 pθ(x<sub>t−1</sub>|x<sub>t</sub>) 并采样。</p>
+<p>然后从 t=T 递减到 1，每次调用去噪网络，构造 p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) 并采样。</p>
 
 <h3>11.2 反向更新公式</h3>
 <p>使用噪声预测形式的反向均值：</p>
-<div class="equation">μθ(x<sub>t</sub>,t)=1/√α<sub>t</sub> [x<sub>t</sub>−β<sub>t</sub>/√(1−ᾱ<sub>t</sub>)·εθ(x<sub>t</sub>,t)]</div>
+<div class="equation">μ<sub>θ</sub>(x<sub>t</sub>,t)=1/√α<sub>t</sub> [x<sub>t</sub>−β<sub>t</sub>/√(1−ᾱ<sub>t</sub>)·ε<sub>θ</sub>(x<sub>t</sub>,t)]</div>
 <p>若反向方差固定为 σ<sub>t</sub><sup>2</sup>I，则：</p>
-<div class="equation">x<sub>t−1</sub> = μθ(x<sub>t</sub>,t) + σ<sub>t</sub>z，　z∼N(0,I)</div>
+<div class="equation">x<sub>t−1</sub> = μ<sub>θ</sub>(x<sub>t</sub>,t) + σ<sub>t</sub>z，　z∼N(0,I)</div>
 <p>当 t=1 时不再加随机噪声，直接执行最后的去噪均值步骤。课件第 25、27、51 页的采样算法展示了这种逐步更新。</p>
 
 <h3>11.3 反向方差到底取 β<sub>t</sub> 还是 β̃<sub>t</sub>？</h3>
@@ -597,7 +597,7 @@ def q_sample(x0, t, noise):
 <tbody>
 <tr><td>β<sub>t</sub></td><td>单步前向噪声方差</td><td>q(x<sub>t</sub>|x<sub>t−1</sub>)</td></tr>
 <tr><td>β̃<sub>t</sub></td><td>β<sub>t</sub>(1−ᾱ<sub>t−1</sub>)/(1−ᾱ<sub>t</sub>)</td><td>真实后验 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 的方差</td></tr>
-<tr><td>σ<sub>t</sub><sup>2</sup></td><td>反向模型选定的方差</td><td>pθ(x<sub>t−1</sub>|x<sub>t</sub>)</td></tr>
+<tr><td>σ<sub>t</sub><sup>2</sup></td><td>反向模型选定的方差</td><td>p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)</td></tr>
 </tbody>
 </table>
 <p>常见固定方差设定包括 σ<sub>t</sub><sup>2</sup>=β<sub>t</sub> 或 σ<sub>t</sub><sup>2</sup>=β̃<sub>t</sub>。课件第 25 页的代码明确使用 σ<sub>t</sub>=√β<sub>t</sub>；这意味着该页采样器使用的反向方差为 β<sub>t</sub>。后验推导页得到的 β̃<sub>t</sub> 则是 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 的方差。两者的定义对象不同，不应因为符号相近而直接等同。</p>
@@ -643,7 +643,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <tr><td>时间步</td><td>随机抽一个 t</td><td>按 T,T−1,…,1 反向遍历</td></tr>
 <tr><td>前向加噪</td><td>使用 q(x<sub>t</sub>|x<sub>0</sub>) 闭式采样</td><td>不执行</td></tr>
 <tr><td>网络输入</td><td>x<sub>t</sub> 和 t</td><td>x<sub>t</sub> 和 t</td></tr>
-<tr><td>网络输出</td><td>预测噪声 εθ</td><td>预测噪声 εθ</td></tr>
+<tr><td>网络输出</td><td>预测噪声 ε<sub>θ</sub></td><td>预测噪声 ε<sub>θ</sub></td></tr>
 <tr><td>真实噪声标签</td><td>有，ε</td><td>没有</td></tr>
 <tr><td>损失 / 梯度</td><td>计算 MSE 并更新 θ</td><td>不计算损失、不更新参数</td></tr>
 <tr><td>U-Net 调用次数</td><td>一次训练迭代通常一次</td><td>标准 DDPM 通常每个反向步一次</td></tr>
@@ -660,7 +660,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <div class="node">文本 / 语义图 / 图像条件</div><div class="arrow">→</div><div class="node dark">Condition Encoder</div><div class="arrow">→</div><div class="node">条件表示</div>
 </div>
 <div class="diagram">
-<div class="node">z<sub>t</sub></div><div class="arrow">→</div><div class="node dark">Denoising U-Net εθ<br>Cross-Attention</div><div class="arrow">→</div><div class="node">z<sub>t−1</sub></div>
+<div class="node">z<sub>t</sub></div><div class="arrow">→</div><div class="node dark">Denoising U-Net ε<sub>θ</sub><br>Cross-Attention</div><div class="arrow">→</div><div class="node">z<sub>t−1</sub></div>
 </div>
 <div class="diagram">
 <div class="node">清洁潜变量 z<sub>0</sub></div><div class="arrow">→</div><div class="node dark">Decoder D</div><div class="arrow">→</div><div class="node">生成图像 x̃</div>
@@ -721,8 +721,8 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <p>q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 是给定原始样本后的真实后验，可以用高斯公式解析求出；q(x<sub>t−1</sub>|x<sub>t</sub>) 则把未知的真实数据 x<sub>0</sub> 积分掉，通常难以直接计算。训练时利用前者监督模型，生成时模型只能看到 x<sub>t</sub> 和 t。</p>
 
 <h3>14.4 网络预测噪声，不等于最终图像就是噪声</h3>
-<p>εθ(x<sub>t</sub>,t) 是网络输出的噪声估计。真正的反向状态要通过 μθ 和随机项组合出来：</p>
-<div class="equation">x<sub>t−1</sub> = μθ(x<sub>t</sub>,t) + σ<sub>t</sub>z</div>
+<p>ε<sub>θ</sub>(x<sub>t</sub>,t) 是网络输出的噪声估计。真正的反向状态要通过 μ<sub>θ</sub> 和随机项组合出来：</p>
+<div class="equation">x<sub>t−1</sub> = μ<sub>θ</sub>(x<sub>t</sub>,t) + σ<sub>t</sub>z</div>
 <p>噪声预测是一种方便的模型参数化方式，它最终仍然是在定义从 x<sub>t</sub> 到 x<sub>t−1</sub> 的反向概率分布。</p>
 
 <h3>14.5 训练随机抽 t，推理却要倒序遍历</h3>
@@ -732,7 +732,7 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <p>课件第 28–31 页展示的是教学型的 TimeAppender、MLP 和浅层 CNN 示例；第 37 页才展示图像扩散中的 U-Net 结构。前者用于把“时间步是条件输入”这个思想讲清楚，不应把几层 Conv2d 的示例误认为现代高分辨率扩散模型的完整 U-Net。</p>
 
 <h3>14.7 固定方差、学习方差和真实后验方差</h3>
-<p>真实后验的方差 β̃<sub>t</sub> 是通过 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 精确推导出来的；反向模型 pθ 的方差可以固定为 β<sub>t</sub> 或 β̃<sub>t</sub>，也可以通过模型学习。课件用固定 σ<sub>t</sub>=√β<sub>t</sub> 的代码示例；在读其他实现时，必须先确认它采用哪一种方差设定，再核对反向采样式。</p>
+<p>真实后验的方差 β̃<sub>t</sub> 是通过 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 精确推导出来的；反向模型 p<sub>θ</sub> 的方差可以固定为 β<sub>t</sub> 或 β̃<sub>t</sub>，也可以通过模型学习。课件用固定 σ<sub>t</sub>=√β<sub>t</sub> 的代码示例；在读其他实现时，必须先确认它采用哪一种方差设定，再核对反向采样式。</p>
 <p>符号约定也会影响 KL 公式的外观：本文把 σ<sub>t</sub> 定义为<strong>标准差</strong>，所以模型协方差写作 σ<sub>t</sub><sup>2</sup>I，高斯 KL 中均值差平方项的系数是 1/(2σ<sub>t</sub><sup>2</sup>)。若某处把 σ<sub>t</sub> 本身定义为<strong>方差</strong>，分母才会写成 2σ<sub>t</sub>。课件第 25 页给出 σ<sub>t</sub>=√β<sub>t</sub>，因此本文统一采用标准差约定。</p>
 
 <h2 id="summary">15. 总流程与自检问题</h2>
@@ -742,22 +742,22 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <div class="arrow">↓ 随机采样 t、ε</div>
 <div class="equation">x<sub>t</sub> = √ᾱ<sub>t</sub>x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)ε</div>
 <div class="arrow">↓ 输入网络</div>
-<div class="node"><strong>εθ(x<sub>t</sub>,t)</strong><br>预测噪声</div>
+<div class="node"><strong>ε<sub>θ</sub>(x<sub>t</sub>,t)</strong><br>预测噪声</div>
 <div class="arrow">↓ 计算监督误差</div>
-<div class="equation major">Lsimple = E[‖ε−εθ(x<sub>t</sub>,t)‖<sup>2</sup>]</div>
+<div class="equation major">L<sub>simple</sub> = E[‖ε−ε<sub>θ</sub>(x<sub>t</sub>,t)‖<sup>2</sup>]</div>
 <div class="arrow">↓ 反向传播</div>
 <div class="node dark"><strong>更新网络参数 θ</strong></div>
 <hr>
 <div class="node dark"><strong>生成起点 x<sub>T</sub>∼N(0,I)</strong></div>
 <div class="arrow">↓ t=T,…,1</div>
-<div class="node"><strong>εθ(x<sub>t</sub>,t)</strong><br>预测噪声</div>
+<div class="node"><strong>ε<sub>θ</sub>(x<sub>t</sub>,t)</strong><br>预测噪声</div>
 <div class="arrow">↓</div>
-<div class="equation">μθ = 1/√α<sub>t</sub> [x<sub>t</sub>−β<sub>t</sub>/√(1−ᾱ<sub>t</sub>)εθ]</div>
+<div class="equation">μ<sub>θ</sub> = 1/√α<sub>t</sub> [x<sub>t</sub>−β<sub>t</sub>/√(1−ᾱ<sub>t</sub>)ε<sub>θ</sub>]</div>
 <div class="arrow">↓</div>
-<div class="equation">x<sub>t−1</sub> = μθ + σ<sub>t</sub>z</div>
+<div class="equation">x<sub>t−1</sub> = μ<sub>θ</sub> + σ<sub>t</sub>z</div>
 <div class="arrow">↓ 重复，最后一步不加噪</div>
 <div class="node dark"><strong>生成样本 x<sub>0</sub></strong></div>
-<figcaption>训练阶段学习 εθ；生成阶段将 εθ 转换成反向高斯均值，再逐步采样。</figcaption>
+<figcaption>训练阶段学习 ε<sub>θ</sub>；生成阶段将 ε<sub>θ</sub> 转换成反向高斯均值，再逐步采样。</figcaption>
 </div>
 
 <h3>15.2 必须能够独立推导的 8 个问题</h3>
@@ -767,8 +767,8 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <li><strong>为什么累计信号系数是 √ᾱ<sub>t</sub>？</strong> 每一步都乘 √α<sub>s</sub>，连乘后得到 √(∏α<sub>s</sub>)。</li>
 <li><strong>为什么累积噪声方差是 1−ᾱ<sub>t</sub>？</strong> 展开历史噪声方差并利用独立性，递推得 V<sub>t</sub>=α<sub>t</sub>V<sub>t−1</sub>+β<sub>t</sub>=1−ᾱ<sub>t</sub>。</li>
 <li><strong>为什么 q(x<sub>t−1</sub>|x<sub>t</sub>,x<sub>0</sub>) 是高斯？</strong> 它正比于两个关于 x<sub>t−1</sub> 的高斯密度乘积，配方后仍为高斯。</li>
-<li><strong>为什么模型学习反向过程需要 ELBO？</strong> pθ(x<sub>0</sub>) 要对所有隐藏中间状态积分，直接计算困难；引入 q 并用 Jensen 不等式得到可优化下界。</li>
-<li><strong>为什么最终目标能变成噪声 MSE？</strong> 真实后验均值和模型均值都能写成 ε 的线性函数，高斯 KL 的均值项便变成加权的 ||ε−εθ||<sup>2</sup>。</li>
+<li><strong>为什么模型学习反向过程需要 ELBO？</strong> p<sub>θ</sub>(x<sub>0</sub>) 要对所有隐藏中间状态积分，直接计算困难；引入 q 并用 Jensen 不等式得到可优化下界。</li>
+<li><strong>为什么最终目标能变成噪声 MSE？</strong> 真实后验均值和模型均值都能写成 ε 的线性函数，高斯 KL 的均值项便变成加权的 ||ε−ε<sub>θ</sub>||<sup>2</sup>。</li>
 <li><strong>训练和采样最大的执行差异是什么？</strong> 训练随机抽单个 t，采样从 T 到 1 逐步反向执行。</li>
 </ol>
 
@@ -780,9 +780,9 @@ def sample(model, shape, T, betas, alphas, alphas_bar, device):
 <div class="equation major">x<sub>t</sub>=√ᾱ<sub>t</sub>x<sub>0</sub>+√(1−ᾱ<sub>t</sub>)ε</div>
 <div class="equation">β̃<sub>t</sub>=β<sub>t</sub>(1−ᾱ<sub>t−1</sub>)/(1−ᾱ<sub>t</sub>)</div>
 <div class="equation">μ̃<sub>t</sub> = [√ᾱ<sub>t−1</sub>β<sub>t</sub>/(1−ᾱ<sub>t</sub>)]x<sub>0</sub> + [√α<sub>t</sub>(1−ᾱ<sub>t−1</sub>)/(1−ᾱ<sub>t</sub>)]x<sub>t</sub></div>
-<div class="equation major">μθ(x<sub>t</sub>,t)=1/√α<sub>t</sub> [x<sub>t</sub>−β<sub>t</sub>/√(1−ᾱ<sub>t</sub>) εθ(x<sub>t</sub>,t)]</div>
-<div class="equation major">Lsimple=E<sub>x<sub>0</sub>,t,ε</sub>[‖ε−εθ(√ᾱ<sub>t</sub>x<sub>0</sub>+√(1−ᾱ<sub>t</sub>)ε,t)‖<sup>2</sup>]</div>
-<div class="equation">x<sub>t−1</sub>=μθ(x<sub>t</sub>,t)+σ<sub>t</sub>z，　z∼N(0,I)</div>
+<div class="equation major">μ<sub>θ</sub>(x<sub>t</sub>,t)=1/√α<sub>t</sub> [x<sub>t</sub>−β<sub>t</sub>/√(1−ᾱ<sub>t</sub>) ε<sub>θ</sub>(x<sub>t</sub>,t)]</div>
+<div class="equation major">L<sub>simple</sub>=E<sub>x<sub>0</sub>,t,ε</sub>[‖ε−ε<sub>θ</sub>(√ᾱ<sub>t</sub>x<sub>0</sub>+√(1−ᾱ<sub>t</sub>)ε,t)‖<sup>2</sup>]</div>
+<div class="equation">x<sub>t−1</sub>=μ<sub>θ</sub>(x<sub>t</sub>,t)+σ<sub>t</sub>z，　z∼N(0,I)</div>
 
 <h3>15.4 课件涉及的代表性论文</h3>
 <ul>
