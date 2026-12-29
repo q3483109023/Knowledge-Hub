@@ -90,5 +90,9 @@
   {
     "path": "pages/paper-explanations",
     "name": "论文讲解"
+  },
+  {
+    "path": "pages/english-vocabulary/word-discrimination",
+    "name": "单词辨析"
   }
 ]

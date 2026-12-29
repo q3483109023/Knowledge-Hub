@@ -1,5 +1,53 @@
 [
   {
+    "id": "2026-12-29-benevolent",
+    "title": "Benevolent：仁慈、善意与行善相关词汇辨析",
+    "category": "英语单词学习",
+    "tags": [
+      "英语词汇",
+      "关系驱动词汇学习",
+      "Benevolent",
+      "Benevolence",
+      "Beneficent",
+      "Beneficial",
+      "Well-meaning",
+      "Malevolent",
+      "Kind",
+      "Compassionate",
+      "Generous",
+      "Charitable",
+      "Philanthropic",
+      "Altruistic",
+      "Benign",
+      "语义辨析"
+    ],
+    "summary": "围绕 benevolent 建立善意、善行与有益效果的语义网络，重点辨析 benevolent、beneficent、beneficial、well-meaning、generous、charitable、philanthropic、altruistic、compassionate、benign 与 malevolent。",
+    "date": "2026-12-29",
+    "path": "pages/english-vocabulary/word-discrimination/2026-12-29-benevolent.html"
+  },
+  {
+    "id": "2026-12-29-thoughtfully",
+    "title": "Thoughtfully：若有所思地、深思熟虑地与体贴周到地",
+    "category": "英语单词学习",
+    "tags": [
+      "英语词汇",
+      "关系驱动词汇学习",
+      "Thoughtfully",
+      "Thoughtful",
+      "Carefully",
+      "Considerately",
+      "Deliberately",
+      "Reflectively",
+      "Attentively",
+      "Pensively",
+      "Thoughtlessly",
+      "语义辨析"
+    ],
+    "summary": "区分 thoughtfully 的思考状态、思考过程和人际关照三个语义分支，并通过校园自习空间设计场景辨析 carefully、considerately、reflectively、pensively、attentively 与 deliberately。",
+    "date": "2026-12-29",
+    "path": "pages/english-vocabulary/word-discrimination/2026-12-29-thoughtfully.html"
+  },
+  {
     "id": "2026-12-29-seeing-through-occlusion-instance-tracking",
     "title": "Seeing through Occlusion：框架图的数据流与张量格式",
     "category": "论文讲解",
