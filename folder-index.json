@@ -94,5 +94,9 @@
   {
     "path": "pages/english-vocabulary/word-discrimination",
     "name": "单词辨析"
+  },
+  {
+    "path": "pages/writing",
+    "name": "写作"
   }
 ]
