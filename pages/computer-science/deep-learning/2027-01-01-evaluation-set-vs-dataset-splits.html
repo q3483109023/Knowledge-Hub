@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evaluation Set 与训练集、验证集、测试集的区别</title>
+<style>
+:root{color-scheme:light;--ink:#26313e;--muted:#64748b;--line:#dbe2ea;--green:#edf6ef;--blue:#eaf2fb;--amber:#fff5e6}
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:var(--ink);font:16px/1.78 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:980px;margin:32px auto;padding:48px 58px;background:#fff;box-shadow:0 8px 32px #1f29370d}
+h1{font-size:2rem;line-height:1.35;margin:0 0 1.5rem}h2{font-size:1.55rem;margin:2.6rem 0 1rem;border-bottom:1px solid var(--line);padding-bottom:.45rem}h3{font-size:1.18rem;margin:1.8rem 0 .7rem}
+p{margin:.7rem 0}li{margin:.35rem 0}table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.94rem}th,td{border:1px solid var(--line);padding:.65rem .75rem;text-align:left;vertical-align:top}th{background:#f3f6f9}
+.muted,small{color:var(--muted)}.panel{border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:1rem 0;background:#f8fafc}
+.diagram{border:1px solid var(--line);border-radius:12px;padding:18px;margin:1.2rem 0}.diagram h3{margin:0 0 12px}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.node{padding:14px;border-radius:9px;border:1px solid var(--line);background:#f7f9fb}.train{background:var(--green)}.eval{background:var(--blue)}.children{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.child{padding:10px;border:1px solid #cbd5e1;border-radius:7px;background:#fff}.arrow{text-align:center;color:var(--muted);font-size:1.2rem;line-height:1.5}.back{display:inline-block;margin:0 0 22px;color:#315f91}footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+@media(max-width:700px){main{margin:0;padding:26px 18px}h1{font-size:1.65rem}.split,.children{grid-template-columns:1fr}}
+@media print{body{background:#fff}main{box-shadow:none;margin:0;max-width:none;padding:0 12mm}.back{display:none}}
+</style>
+</head>
+<body><main>
+<a class="back" href="../../../index.html">← 返回知识库首页</a>
+<h1>Evaluation Set 和训练集、验证集、测试集有什么区别？</h1>
+<p>这几个概念的区别在于：<strong>训练集用于让模型学习，验证集用于帮助研究者选择和调整模型，测试集用于检验模型的泛化能力，而 Evaluation Set 是用于评价模型的一组数据，不一定是训练集、验证集、测试集之外的第四种数据。</strong></p>
+<p>这里需要区分两个概念层次：</p>
+<ul><li><strong>数据集划分（Dataset Split）</strong>：一份数据被分配给什么用途。</li><li><strong>评测数据集（Evaluation Set）</strong>：研究者用来执行某项模型评估的数据集合。</li></ul>
+
+<h2>1. 训练集、验证集、测试集</h2>
+<p>假设你正在训练一个 ChartQA 模型，需要准备 10,000 条图表问答数据。</p>
+<div class="diagram">
+<h3>常见的数据集划分</h3>
+<div class="node train"><strong>Training Set（训练集）</strong><p>模型反复读取样本，通过损失函数和梯度更新参数。</p><strong>用途：学习</strong></div>
+<div class="arrow">↓</div>
+<div class="node eval"><strong>Validation Set（验证集）</strong><p>用于比较模型版本、选择超参数、确定训练轮数和检查过拟合。</p><strong>用途：调整</strong></div>
+<div class="arrow">↓</div>
+<div class="node" style="background:var(--amber)"><strong>Test Set（测试集）</strong><p>在模型和方案确定后进行独立评估，尽量不参与训练和调参。</p><strong>用途：最终检验</strong></div>
+<p class="muted">比例仅作示意，实际划分比例由研究任务决定。</p>
+</div>
+<table><thead><tr><th>数据集</th><th>主要回答的问题</th><th>是否用于更新模型参数</th></tr></thead><tbody>
+<tr><td>Training Set</td><td>模型应该学习什么？</td><td>是</td></tr>
+<tr><td>Validation Set</td><td>哪个模型版本或参数配置更好？</td><td>通常不直接更新梯度，但会影响模型选择</td></tr>
+<tr><td>Test Set</td><td>最终模型在未参与开发的数据上表现如何？</td><td>否</td></tr>
+</tbody></table>
+<p>举个例子：</p>
+<p>你训练一个图表问答模型：</p>
+<ol><li>训练集：学习如何读取柱状图、折线图和图例。</li><li>验证集：比较不同学习率、模型结构，选择表现较好的版本。</li><li>测试集：训练方案确定后，检查它能否正确回答此前没有用于开发的图表问题。</li></ol>
+<p><strong>关键点：验证集也会间接影响最终模型的选择，因此不能把它当作完全独立的最终测试数据。</strong></p>
+
+<h2>2. Evaluation Set 到底是什么？</h2>
+<p><strong>Evaluation Set（评测集）是一个更宽泛的概念，强调数据的用途是评估模型。</strong></p>
+<p>它不一定是与训练集、验证集、测试集并列的独立类别。</p>
+<div class="diagram">
+<strong>机器学习数据的常见用途</strong>
+<div class="node"><strong>Dataset（数据集）</strong><p class="muted">按照用途划分</p>
+<div class="split">
+<div class="node train"><strong>Training Set</strong><p>训练模型</p></div>
+<div class="node eval"><strong>Evaluation Data</strong><p>评价模型</p><div class="children"><div class="child">Validation Set</div><div class="child">Test Set</div></div></div>
+</div></div>
+<p class="muted">这是常见的概念关系示意，并非所有论文都严格采用这一命名体系。</p>
+</div>
+<p>例如：</p>
+<ul><li>Validation Set 是评估数据的一种，用来辅助模型开发。</li><li>Test Set 是评估数据的一种，用来进行最终性能检验。</li><li>Evaluation Set 可以泛指以上评测数据，也可以在特定论文中专指独立的模型评测集。</li></ul>
+<p>所以看到 Evaluation Set，不能直接认定它就是 Validation Set，也不能仅凭名字断定它就是 Test Set。需要看作者如何使用。</p>
+
+<h2>3. 回到 SCI-CQA 论文</h2>
+<p>这篇论文实际上采用了这样的数据组织方式。</p>
+<div class="diagram">
+<strong>SCI-CQA 数据构建流程</strong>
+<div class="node"><strong>37,607 组高质量图表相关数据</strong><p class="muted">从原始论文图表中筛选得到</p></div>
+<div class="arrow">↓</div>
+<div class="split">
+<div class="node train"><strong>初始训练集</strong><p style="font-size:2rem;font-weight:700;margin:.1rem 0">32K</p><p>用于构建训练 QA 数据</p></div>
+<div class="node eval"><strong>初始评测集</strong><p style="font-size:2rem;font-weight:700;margin:.1rem 0">5K</p><p>用于生成候选问题并人工审核</p></div>
+</div>
+<div class="arrow">↓</div>
+<div class="node"><strong>最终 Evaluation Set</strong><p style="font-size:2rem;font-weight:700;margin:.1rem 0">5,629</p><p class="muted">人工审核问题与答案，包含 2,676 个数据图表和 2,953 个流程图样本。</p></div>
+</div>
+<p>这里还有一个细节：</p>
+<ul><li>训练集：使用 GPT-4o 生成初始问答，经过格式筛选得到 25K 个 QA 对，再作为自动标注流程的冷启动数据。之后产生约 350K 个伪标注训练 QA 对。</li><li>评测集：GPT-4o 生成候选问答，经过人工审核，最终保留 5,629 个高质量 QA 对。</li></ul>
+<p>论文后面用这个 Evaluation Set 对 21 个多模态模型进行评估。</p>
+<p><strong>所以，在 SCI-CQA 中，Evaluation Set 实际承担的是独立基准测试集的作用，而不是训练过程中的 Validation Set。</strong></p>
+<p>论文正文没有明确介绍一个独立的 Validation Set，因此不能擅自给它补上这一划分。</p>
+
+<h2>4. 最容易混淆的地方</h2>
+<table><thead><tr><th>名称</th><th>核心问题</th></tr></thead><tbody>
+<tr><td>Training Set</td><td>用什么数据教模型？</td></tr>
+<tr><td>Validation Set</td><td>开发过程中如何选择模型？</td></tr>
+<tr><td>Test Set</td><td>最终模型的真实性能如何？</td></tr>
+<tr><td>Evaluation Set</td><td>用什么数据评估模型？</td></tr>
+</tbody></table>
+<p>记住这句话：</p>
+<p><strong>Train、Validation、Test 更强调数据在模型开发生命周期中的具体职责；Evaluation 更强调评估这一用途本身。</strong></p>
+<p>对于阅读论文，看到作者使用 Evaluation Set 时，首先检查它是否参与训练、是否用于调参、是否用于最终模型比较。这些信息比数据集名称本身更重要。</p>
+<footer>归档自 ChatGPT 对话回复。正文按原回复保留；数据划分示意图以 HTML 结构实现。</footer>
+</main></body></html>
