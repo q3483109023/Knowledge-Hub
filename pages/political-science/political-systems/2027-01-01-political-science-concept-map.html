@@ -56,7 +56,7 @@ th{background:#f5f6f7;font-weight:650}
 .example-title strong{font-size:1.25em}
 .stages li{padding:10px 14px;margin:10px 0;border-left:3px solid #9aa4af;background:#f8f9fa}
 .stages p{margin:4px 0}
-.source-cite{display:inline-block;font-size:.82em;color:#626a74;border:1px solid #d9dde2;border-radius:999px;padding:0 7px;margin-left:4px;white-space:nowrap}
+.source-cite{display:inline-block;font-size:.82em;color:#626a74;border:1px solid #d9dde2;border-radius:999px;padding:0 7px;margin-left:4px;white-space:nowrap}.power-row{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:12px;padding:10px 12px;border:1px solid #d5d9de;border-radius:8px;margin:8px 0}.power-row p{margin:3px 0}.power-row svg{width:100%;height:auto}
 .diagram{width:100%;height:auto;display:block;margin:12px auto}
 .diagram text{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
 a:focus-visible,select:focus-visible,.scroll:focus-visible{outline:2px solid #137169;outline-offset:2px}
@@ -313,19 +313,24 @@ a:focus-visible,select:focus-visible,.scroll:focus-visible{outline:2px solid #13
 
 <h3>09 改革、革命、叛乱：政治制度如何发生变化？</h3>
 <p>这部分可以把之前学习的 insurgency、rebellion、democracy 等单词连接起来。</p>
-<div class="flow" aria-label="政治变化形式示意">
-<div class="flow-node"><strong>Existing political order</strong><span>现有政治秩序</span></div>
-<div class="branch-cols">
-<div class="panel"><strong>Reform</strong><p>制度改革</p><p>改变部分制度</p></div>
-<div class="panel"><strong>Resistance</strong><p>政治抵抗</p><p>反对现有权力</p></div>
-<div class="panel"><strong>Revolution</strong><p>革命</p><p>根本性变革</p></div>
-</div>
-<div class="branch-cols">
-<div class="panel"><strong>Protest</strong><p>抗议</p></div>
-<div class="panel"><strong>Rebellion</strong><p>反叛</p></div>
-</div>
-<div class="flow-node"><strong>Insurgency</strong><span>持续性武装叛乱</span></div>
-</div>
+<svg class="diagram" viewBox="0 0 340 274" role="img" aria-label="现有政治秩序可引出改革、抵抗或革命；抵抗可表现为抗议或反叛，反叛可能持续发展为武装叛乱">
+<rect x="75" y="4" width="190" height="34" rx="5" stroke="#94a3b8" fill="#64748b" fill-opacity=".08"/>
+<text x="170" y="18" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Existing political order</text>
+<text x="170" y="31" text-anchor="middle" font-size="10" fill="currentColor">现有政治秩序</text>
+<path d="M170 38 V51 M56 51 H284 M56 51 V72 M170 51 V72 M284 51 V72" stroke="#94a3b8" fill="none"/>
+<g stroke="#94a3b8" fill="#64748b" fill-opacity=".08">
+<rect x="3" y="72" width="104" height="57" rx="5"/><rect x="118" y="72" width="104" height="57" rx="5"/><rect x="233" y="72" width="104" height="57" rx="5"/>
+</g>
+<g text-anchor="middle" fill="currentColor"><text x="55" y="89" font-size="12" font-weight="600">Reform</text><text x="55" y="105" font-size="10">制度改革</text><text x="55" y="118" font-size="9">改变部分制度</text><text x="170" y="89" font-size="12" font-weight="600">Resistance</text><text x="170" y="105" font-size="10">政治抵抗</text><text x="170" y="118" font-size="9">反对现有权力</text><text x="285" y="89" font-size="12" font-weight="600">Revolution</text><text x="285" y="105" font-size="10">革命</text><text x="285" y="118" font-size="9">根本性变革</text></g>
+<path d="M170 129 V148 H103 V166 M170 148 H237 V166" stroke="#94a3b8" fill="none"/>
+<g stroke="#94a3b8" fill="#64748b" fill-opacity=".08"><rect x="39" y="166" width="128" height="38" rx="5"/><rect x="173" y="166" width="128" height="38" rx="5"/></g>
+<g text-anchor="middle" fill="currentColor"><text x="103" y="181" font-size="12">Protest</text><text x="103" y="195" font-size="10">抗议</text><text x="237" y="181" font-size="12">Rebellion</text><text x="237" y="195" font-size="10">反叛</text></g>
+<path d="M237 204 V232 M232 225 L237 232 L242 225" stroke="#94a3b8" fill="none"/>
+<text x="249" y="219" font-size="9" fill="currentColor">可能持续化</text>
+<rect x="173" y="232" width="128" height="37" rx="5" stroke="#94a3b8" fill="#64748b" fill-opacity=".08"/>
+<text x="237" y="247" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Insurgency</text>
+<text x="237" y="260" text-anchor="middle" font-size="10" fill="currentColor">持续性武装叛乱</text>
+</svg>
 <p class="note">政治变化的不同形式可能相互交叉，此图不是必然的发展路径。</p>
 <div class="scroll" tabindex="0" role="region" aria-label="政治变化形式概念表"><table>
 <thead><tr><th>概念</th><th>中文</th><th>核心区别</th></tr></thead><tbody>
