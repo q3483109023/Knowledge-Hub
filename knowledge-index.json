@@ -1,5 +1,36 @@
 [
   {
+    "id": "2027-01-01-political-science-concept-map",
+    "title": "政治学的全局概念体系：理解民主、共和与政治制度的关系",
+    "category": "政治学",
+    "tags": [
+      "政治学",
+      "政治制度",
+      "公共权力",
+      "国家",
+      "政府",
+      "民主",
+      "共和制",
+      "君主制",
+      "总统制",
+      "议会制",
+      "联邦制",
+      "单一制",
+      "宪政",
+      "法治",
+      "资本主义",
+      "社会主义",
+      "自由主义",
+      "保守主义",
+      "意识形态",
+      "政治变迁",
+      "Insurgency"
+    ],
+    "summary": "从公共权力出发，建立政治学全局概念地图，区分国家与政府、民主与独裁、共和与君主、总统制与议会制、联邦制与单一制、宪政与法治、资本主义与社会主义、政治意识形态及政治变迁，并用多维制度组合工具说明这些概念如何共同描述一个政治体系。",
+    "date": "2027-01-01",
+    "path": "pages/political-science/political-systems/2027-01-01-political-science-concept-map.html"
+  },
+  {
     "id": "2026-12-31-definite-definition-definitive",
     "title": "Definite / Definition / Definitive：确定、定义与最终确定",
     "category": "英语单词学习",
