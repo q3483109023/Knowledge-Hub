@@ -1416,5 +1416,42 @@
     "summary": "以老师的 Chapter 8 Diffusion 课件为主线，系统推导前向高斯马尔可夫链、多步累计加噪闭式分布、反向模型、ELBO 分解、真实反向后验的均值与方差、噪声重参数化和加权/简化 MSE 目标，并把训练采样算法、PyTorch 代码、U-Net、潜空间扩散与 DDIM 概念对应起来。",
     "date": "2026-12-28",
     "path": "pages/computer-science/deep-learning/2026-12-28-diffusion-ddpm-full-study-guide.html"
+  },
+  {
+    "id": "2027-01-01-economics-concept-map",
+    "title": "经济学的全局概念体系：从商品、企业与贸易理解经济如何运转",
+    "category": "经济学",
+    "tags": [
+      "经济学",
+      "经济体系",
+      "经济活动",
+      "商品",
+      "commodity",
+      "goods",
+      "services",
+      "product",
+      "business",
+      "firm",
+      "company",
+      "corporation",
+      "commerce",
+      "trade",
+      "international trade",
+      "foreign trade",
+      "multinational corporation",
+      "MNC",
+      "FDI",
+      "finance",
+      "financial system",
+      "capital",
+      "investment",
+      "market",
+      "microeconomics",
+      "macroeconomics",
+      "GDP"
+    ],
+    "summary": "从资源配置和生产—分配—交换—消费的过程出发，建立经济学全局概念地图；区分 economy/economics、commodity/goods/product、business/firm/company、commerce/trade、国际贸易与跨国公司，以及 finance/money/capital/investment，并用产业链案例和交互词汇定位器说明它们的层级与关系。",
+    "date": "2027-01-01",
+    "path": "pages/economics/economic-foundations/2027-01-01-economics-concept-map.html"
   }
 ]

@@ -98,5 +98,13 @@
   {
     "path": "pages/writing",
     "name": "写作"
+  },
+  {
+    "path": "pages/economics",
+    "name": "经济学"
+  },
+  {
+    "path": "pages/economics/economic-foundations",
+    "name": "经济活动与经济体系"
   }
 ]

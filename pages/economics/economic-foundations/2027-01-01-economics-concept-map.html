@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>经济学的全局概念体系：从商品、企业与贸易理解经济如何运转</title>
+<script src="https://q3483109023.github.io/Knowledge-Hub/assets/js/katex-config.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px clamp(16px,4vw,40px) 56px;max-width:1080px;color:#26313e;background:#fff;font:16px/1.82 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+header{font-size:14px;color:#636971;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5em;border-bottom:1px solid #ddd;padding-bottom:12px;margin-bottom:24px}
+a{color:#165f73;text-underline-offset:4px}
+h2{font-size:1.35em;line-height:1.5;margin:1.8em 0 .8em;padding-bottom:.3em;border-bottom:1px solid #e4e6e9}
+h3{font-size:1.12em;margin:1.45em 0 .6em}
+h4{font-size:1em;margin:.4em 0}
+p{margin:.9em 0}
+ul,ol{padding-left:1.6em}
+li{margin:6px 0}
+blockquote{border-left:4px solid #c8ccd2;padding:0 0 0 18px;margin:22px 0}
+.scroll{overflow:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:.94em;line-height:1.65}
+th,td{padding:10px 12px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+th{background:#f5f6f7;font-weight:650}
+.map-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
+.map-head{grid-column:1/-1;border:1px solid #9ba4af;border-radius:9px;padding:14px;text-align:center;background:#f3f5f7}
+.map-head strong{display:block;font-size:1.18em}
+.map-head span{font-size:.9em;color:#59616b}
+.map-card{border:1px solid #d5d9de;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:5px;min-height:138px}
+.map-card b{font-size:12px;color:#6b7581}
+.map-card strong{font-size:.96em}
+.map-card span{font-size:.84em;color:#35414d;overflow-wrap:anywhere}
+.map-card small{color:#68717b}
+.flow{display:grid;gap:7px;margin:18px 0}
+.flow-node{border:1px solid #c8ccd2;border-radius:7px;padding:11px 14px;text-align:center;background:#f8f9fa}
+.flow-node strong{display:block}
+.flow-node span{display:block;color:#555e68;font-size:.92em}
+.flow-arrow{text-align:center;color:#68717c;font-size:13px;line-height:1.35}
+.branch-root{max-width:520px;margin:0 auto 12px;text-align:center;border:1px solid #aeb6c0;border-radius:8px;padding:12px;background:#f4f6f8}
+.branch-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.panel{border:1px solid #d7d9dd;border-radius:9px;padding:14px;min-width:0}
+.panel>strong{display:block}
+.panel p{margin:7px 0}
+.note{font-size:.9em;color:#555e68}
+.example-title{text-align:center;margin:22px 0 14px;padding:16px;border:1px solid #cbd1d8;border-radius:8px;background:#f7f8f9}
+.example-title strong,.example-title span{display:block}
+.example-title strong{font-size:1.2em}
+.keyline{padding:12px 15px;border-left:3px solid #8996a5;background:#f7f8f9;margin:12px 0}
+.stage-list{counter-reset:stage;list-style:none;padding:0}
+.stage-list li{counter-increment:stage;padding:10px 14px;margin:10px 0;border-left:3px solid #9aa4af;background:#f8f9fa}
+.stage-list li::before{content:counter(stage,decimal-leading-zero) "  ";font-weight:700;color:#697584}
+.interactive{border:1px solid #cbd1d8;border-radius:10px;padding:16px;margin:18px 0}
+.control-grid{display:grid;grid-template-columns:minmax(0,1fr) 2fr;gap:12px;align-items:start}
+.control-grid label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.93em}
+.control-grid select{font:inherit;padding:9px 10px;border:1px solid #bfc6ce;border-radius:6px;background:#fff;color:#26313e}
+.result{margin-top:14px;padding:14px;background:#f4f6f8;border-radius:8px}
+.result p{margin:6px 0}
+.result strong{display:inline-block;min-width:6em}
+.equation{text-align:center;padding:16px;border:1px solid #e0e2e5;background:#fafafa;border-radius:8px;overflow:auto;margin:14px 0}
+a:focus-visible,select:focus-visible,.scroll:focus-visible{outline:2px solid #137169;outline-offset:2px}
+@media(max-width:700px){body{font-size:15px}.map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.branch-cols,.control-grid{grid-template-columns:1fr}h2{font-size:1.22em}th,td{padding:8px}}
+@media print{header{display:none}.scroll{overflow:visible}body{padding:0;font-size:10.5pt}table{min-width:0!important}tr,blockquote,.panel,.map-card,.flow-node,.interactive{break-inside:avoid}h2{break-after:avoid}.control-grid select{border:0;padding:0;appearance:none}}
+</style>
+</head>
+<body>
+<header><a href="../../../index.html" target="_blank" rel="noopener">返回知识库首页</a><span>经济学 · 经济活动与经济体系　·　2027-01-01</span></header>
+<article>
+<p>你列出的这些词并不属于同一层级。<strong>commodity、goods 是经济活动中的对象；business 是经济活动或经营组织；commerce、trade 是交换活动；finance 是资金配置活动；跨国公司是组织形态；economy 则是整个经济系统。</strong>它们经常同时出现在经济新闻里，是因为它们描述的是同一个经济世界的不同部分。</p>
+<p>理解它们最有效的方式，不是从英文单词开始背，而是先问：一个社会如何使用资源，生产人们需要的东西，再把这些东西交到需要它们的人手里？</p>
+
+<h2>一、经济学的全局知识地图</h2>
+<div class="map-grid" aria-label="经济学的八个基本问题">
+<div class="map-head"><strong>Economic Life / Economy 经济活动与经济体系</strong><span>社会如何配置稀缺资源，组织生产、分配、交换与消费</span></div>
+<div class="map-card"><b>01 · 研究对象</b><strong>整个经济系统是什么？</strong><span>Economy · Economic system</span><small>经济、经济体系</small></div>
+<div class="map-card"><b>02 · 活动过程</b><strong>经济活动如何发生？</strong><span>Production · Distribution · Exchange · Consumption</span><small>生产、分配、交换、消费</small></div>
+<div class="map-card"><b>03 · 交易对象</b><strong>人们生产和交换什么？</strong><span>Goods · Services · Products · Commodities</span><small>商品、货物、服务、产品</small></div>
+<div class="map-card"><b>04 · 参与者</b><strong>谁在组织经济活动？</strong><span>Households · Firms · Government</span><small>家庭、企业、政府</small></div>
+<div class="map-card"><b>05 · 交换机制</b><strong>买卖如何连接起来？</strong><span>Market · Commerce · Trade · Price</span><small>市场、商业、贸易、价格</small></div>
+<div class="map-card"><b>06 · 资金配置</b><strong>生产和消费的钱从哪里来？</strong><span>Money · Finance · Credit · Investment</span><small>货币、金融、信贷、投资</small></div>
+<div class="map-card"><b>07 · 国际联系</b><strong>不同国家如何连接？</strong><span>International Trade · FDI · MNC</span><small>国际贸易、外商直接投资、跨国公司</small></div>
+<div class="map-card"><b>08 · 整体运行结果</b><strong>经济表现如何衡量？</strong><span>GDP · Inflation · Employment · Growth</span><small>国内生产总值、通货膨胀、就业、增长</small></div>
+</div>
+<p>这八个问题不是八种互斥的经济类型，而是观察经济的八个角度。一个跨国公司生产商品、通过贸易销售商品、向银行融资，最后影响多个国家的就业和 GDP——这些概念因此会在同一件事情里一起出现。</p>
+
+<h2>二、先看经济活动本身：生产、分配、交换与消费</h2>
+<p><strong>经济活动的核心，是把有限的资源转化为人们需要的产品和服务，并在社会成员之间进行分配。</strong></p>
+<div class="flow" role="img" aria-label="经济活动的基本流程">
+<div class="flow-node"><strong>Resources 资源</strong><span>土地、劳动、资本、企业家才能与技术</span></div>
+<div class="flow-arrow">投入生产过程 ↓</div>
+<div class="flow-node"><strong>Production 生产</strong><span>企业和其他生产组织组合资源，创造产品与服务</span></div>
+<div class="flow-arrow">形成产出并决定分配 ↓</div>
+<div class="flow-node"><strong>Distribution 分配</strong><span>工资、利润、租金、利息，以及公共转移与再分配</span></div>
+<div class="flow-arrow">产品进入市场并发生交换 ↓</div>
+<div class="flow-node"><strong>Exchange / Trade 交换与交易</strong><span>买卖双方通过市场、合同和价格交换产品与服务</span></div>
+<div class="flow-arrow">产品和服务到达使用者 ↓</div>
+<div class="flow-node"><strong>Consumption 消费</strong><span>家庭、政府和其他组织使用产品与服务满足需求</span></div>
+<div class="flow-arrow">消费需求与储蓄重新影响生产和投资 ↺</div>
+</div>
+<p>四个环节可以这样理解：</p>
+<div class="scroll" tabindex="0" role="region" aria-label="经济活动四个环节">
+<table><thead><tr><th>环节</th><th>它在回答什么问题？</th><th>典型活动</th><th>常见英文</th></tr></thead><tbody>
+<tr><td><strong>Production</strong><br>生产</td><td>东西是怎样被创造出来的？</td><td>种植粮食、制造汽车、提供软件服务</td><td>produce, manufacture, output</td></tr>
+<tr><td><strong>Distribution</strong><br>分配</td><td>产出和收入归谁？</td><td>支付工资、分配利润、征税和转移支付</td><td>distribute, allocate, income</td></tr>
+<tr><td><strong>Exchange</strong><br>交换</td><td>不同主体怎样获得彼此的产品？</td><td>购买、出售、以合同交换商品和服务</td><td>exchange, transaction, trade</td></tr>
+<tr><td><strong>Consumption</strong><br>消费</td><td>产品最终被谁使用？</td><td>家庭购买食品、企业使用软件、政府采购服务</td><td>consume, consumption, expenditure</td></tr>
+</tbody></table>
+</div>
+<div class="keyline"><strong>一个重要区分：</strong>生产创造产品与服务；贸易和商业让它们发生交换；金融为生产、购买和投资提供资金安排。它们相互依赖，但不是同一件事。</div>
+
+<h2>三、Commodity、Goods、Product：经济活动中被生产和交换的东西</h2>
+<p>这是你最开始提出的困惑。先建立一个上位概念：<strong>经济产出（economic output）</strong>。人们通过生产活动创造产品和服务，然后再讨论它们属于什么类别、是否用于交换以及如何出售。</p>
+<div class="branch-root"><strong>Economic output 经济产出</strong><br><span class="note">生产活动形成的产品与服务</span></div>
+<div class="branch-cols">
+<div class="panel"><strong>Goods 货物 / 商品（有形产品）</strong><p>通常指可以占有、储存或运输的物品，例如手机、粮食、汽车和机器。</p></div>
+<div class="panel"><strong>Services 服务</strong><p>通过活动或过程提供的经济产出，例如运输、教育、医疗、咨询和云计算服务。</p></div>
+</div>
+<p><strong>Product（产品）</strong>是更宽的词，可以指生产出来的成果，既可以是 goods，也可以是 services。Goods and services 是经济学和统计中常见的一组分类。</p>
+<h3>四个词分别在描述什么？</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Commodity Goods Product Merchandise 关系表">
+<table><thead><tr><th>词</th><th>核心含义</th><th>它强调什么？</th><th>例子</th></tr></thead><tbody>
+<tr><td><strong>good / goods</strong></td><td>满足需求的有形经济物品；goods 通常作复数使用</td><td>物品本身，常与 services 对举</td><td>food, clothing, cars</td></tr>
+<tr><td><strong>product</strong></td><td>生产过程的产出，范围可包括有形物品和服务</td><td>它是被生产出来的什么成果</td><td>a software product, a manufactured product</td></tr>
+<tr><td><strong>commodity</strong></td><td>可供交换的商品；商业语境中常指标准化、大宗交易的产品或原材料</td><td>可交易性、标准化和市场交换</td><td>crude oil, wheat, copper</td></tr>
+<tr><td><strong>merchandise</strong></td><td>作为销售对象的货物</td><td>它被商家作为商品出售</td><td>retail merchandise, imported merchandise</td></tr>
+<tr><td><strong>service</strong></td><td>以活动或过程满足需求的经济产出</td><td>提供服务，而非交付一件有形物品</td><td>banking services, delivery services</td></tr>
+</tbody></table>
+</div>
+<h3>Commodity 有两个需要分开的用法</h3>
+<p><strong>① 日常商业和国际贸易语境：</strong>commodity 常指大宗商品或标准化商品。比如石油、小麦、铜等，市场交易中的同类产品通常可以按规格和等级进行比较。这里的重点是它可以被标准化、批量交易。</p>
+<p><strong>② 政治经济学，尤其是马克思主义经济学语境：</strong>commodity（商品）指用于交换的劳动产品。它不必是石油、小麦这类原材料。只要产品是为了交换而生产的，就可以进入商品范畴。商品具有使用价值和价值两个方面。</p>
+<div class="keyline">因此，<strong>commodity 不等于所有语境下的“原材料”，也不等于 goods 的简单同义词</strong>。商业英语中的 commodity 常强调标准化交易；政治经济学中的 commodity 则强调劳动产品与交换关系。</div>
+<h3>用咖啡理解它们的关系</h3>
+<ul>
+<li>咖啡豆作为标准化大宗原料交易时，可以称为 a coffee commodity。</li>
+<li>超市货架上的袋装咖啡是 consumer goods，也是一种 product 和 merchandise。</li>
+<li>咖啡店制作并提供饮品，既销售 goods，也提供服务。</li>
+<li>咖啡店提供的配送、会员和订阅等，也可能构成 services。</li>
+</ul>
+<p>同一个东西可以根据讨论角度同时拥有多个名称。它是 product，因为它是生产成果；是 good，因为它是有形物品；在特定市场条件下，也可能是 commodity。</p>
+
+<h2>四、Business、Company、Firm、Commerce：企业和商业活动是什么关系？</h2>
+<p>这些词并不是同一类概念。先分成两组：一组描述<strong>谁在经营</strong>，另一组描述<strong>经营和交换活动</strong>。</p>
+<h3>1. Business、Firm、Company、Corporation：经营主体</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="企业相关概念表">
+<table><thead><tr><th>词</th><th>中文理解</th><th>关键区别</th></tr></thead><tbody>
+<tr><td><strong>business</strong></td><td>商业活动；企业 / 生意</td><td>既可以指营利性经营活动，也可以在具体语境中指一家企业。它是含义较宽的词。</td></tr>
+<tr><td><strong>business enterprise / enterprise</strong></td><td>企业、经营实体</td><td>强调组织资源开展经济活动的实体。</td></tr>
+<tr><td><strong>firm</strong></td><td>企业、厂商</td><td>经济学中常用来指作出生产、定价和投资决策的企业单位。</td></tr>
+<tr><td><strong>company</strong></td><td>公司</td><td>通常指依法设立的商业组织，强调组织和法律实体。</td></tr>
+<tr><td><strong>corporation</strong></td><td>法人公司、股份公司等</td><td>强调具有独立法人资格的公司形态，具体法律含义依国家制度而定。</td></tr>
+<tr><td><strong>manufacturer</strong></td><td>制造商</td><td>按业务功能命名，强调从事制造生产的企业。</td></tr>
+<tr><td><strong>retailer / wholesaler</strong></td><td>零售商 / 批发商</td><td>按商品流通环节命名，分别面向最终消费者或其他经营者销售。</td></tr>
+</tbody></table>
+</div>
+<p>例如，一家注册成立的汽车公司可以叫 a company；在经济学分析中，它是 a firm；它从事的经营活动可以叫 business；如果它制造汽车，它还是 a manufacturer。</p>
+<p class="note">firm 和 company 在大量日常语境中可以互换，但分析重点不同：firm 更常出现在微观经济学的生产者模型中，company 更突出公司组织及其法律身份。Corporation 也不是所有 company 的通用同义词。</p>
+<h3>2. Commerce、Trade、Business：交换活动与商业活动</h3>
+<div class="flow">
+<div class="flow-node"><strong>Business 商业经营活动</strong><span>可以包含生产、管理、销售、市场营销和组织运营</span></div>
+<div class="flow-arrow">其中涉及商品流通和买卖的活动 ↓</div>
+<div class="flow-node"><strong>Commerce 商业 / 商务活动</strong><span>围绕商品和服务交换展开，常包括交易及相关支持活动</span></div>
+<div class="flow-arrow">具体的买卖与交换 ↓</div>
+<div class="flow-node"><strong>Trade 贸易</strong><span>买卖或交换商品与服务，可以发生在国内，也可以跨国</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="Business Commerce Trade 对比">
+<table><thead><tr><th>词</th><th>范围</th><th>典型搭配</th><th>理解重点</th></tr></thead><tbody>
+<tr><td><strong>business</strong></td><td>最宽，既可指经营活动，也可指企业或生意</td><td>business activity, business strategy, business sector</td><td>企业怎样运营、赚钱和组织活动</td></tr>
+<tr><td><strong>commerce</strong></td><td>侧重商业交易与商品流通，广义用法也可涵盖相关服务</td><td>e-commerce, international commerce</td><td>商品和服务如何进入交易与流通</td></tr>
+<tr><td><strong>trade</strong></td><td>侧重买卖、交换本身</td><td>trade goods, trade agreement, trade deficit</td><td>谁向谁买卖了什么</td></tr>
+</tbody></table>
+</div>
+<p>例如，零售商采购商品、仓储、安排物流、展示产品并向消费者销售，这些属于商业经营活动（business）。其中的交易和流通可以放在 commerce 的范围内；供应商向零售商出售商品，则是一笔 trade。</p>
+
+<h2>五、International Trade、Foreign Trade、MNC：跨国经济活动</h2>
+<p>经济活动并不局限于一个国家。商品、服务、资金、技术和企业组织都可能跨越国界。这里最容易混淆的是<strong>跨国交易</strong>与<strong>跨国经营</strong>。</p>
+<h3>1. International Trade 与 Foreign Trade</h3>
+<div class="branch-cols">
+<div class="panel"><strong>International Trade</strong><h4>国际贸易</h4><p>从全球或国家之间的关系看，跨越国界发生的商品与服务交换。</p><p class="note">例如：中国企业向日本出口家电。</p></div>
+<div class="panel"><strong>Foreign Trade</strong><h4>对外贸易 / 外贸</h4><p>通常从一个特定国家的角度，描述它与其他国家之间的进出口活动。</p><p class="note">例如：中国的对外贸易、Japan's foreign trade。</p></div>
+</div>
+<p>两者描述的通常是同类跨境交易，只是观察视角不同。International trade 强调国家之间的国际交换；foreign trade 常以某个国家为中心。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="外贸基础术语">
+<table><thead><tr><th>词</th><th>含义</th><th>例子或相关概念</th></tr></thead><tbody>
+<tr><td><strong>import</strong></td><td>进口：从国外购买商品或服务</td><td>import machinery</td></tr>
+<tr><td><strong>export</strong></td><td>出口：向国外销售商品或服务</td><td>export electronics</td></tr>
+<tr><td><strong>importer</strong></td><td>进口商</td><td>购买国外产品的主体</td></tr>
+<tr><td><strong>exporter</strong></td><td>出口商</td><td>向国外销售产品的主体</td></tr>
+<tr><td><strong>trade balance</strong></td><td>贸易差额</td><td>一定时期内出口额与进口额之差</td></tr>
+<tr><td><strong>trade surplus</strong></td><td>贸易顺差</td><td>出口额大于进口额</td></tr>
+<tr><td><strong>trade deficit</strong></td><td>贸易逆差</td><td>进口额大于出口额</td></tr>
+<tr><td><strong>tariff</strong></td><td>关税</td><td>对进出口商品征收的税</td></tr>
+<tr><td><strong>trade barrier</strong></td><td>贸易壁垒</td><td>限制或影响跨境贸易的政策措施</td></tr>
+</tbody></table>
+</div>
+<h3>2. Multinational Corporation：跨国公司</h3>
+<p><strong>跨国公司不是“做外贸的公司”的另一个名字。</strong>它强调的是一家企业在多个国家拥有或控制经营活动，能够在不同国家组织生产、销售、研发或其他业务。</p>
+<div class="flow" role="img" aria-label="跨国公司组织多个国家的经营活动">
+<div class="flow-node"><strong>Parent Company 母公司</strong><span>制定整体战略，协调跨国经营</span></div>
+<div class="flow-arrow">通过股权控制、设立或收购海外实体 ↓</div>
+<div class="branch-cols">
+<div class="flow-node"><strong>Subsidiary 海外子公司</strong><span>在另一国家设立或控制的独立法人实体</span></div>
+<div class="flow-node"><strong>Branch 海外分支机构</strong><span>母公司在海外的分支，不一定具有独立法人身份</span></div>
+</div>
+<div class="flow-arrow">协调多个国家的生产、采购、研发与销售 ↓</div>
+<div class="flow-node"><strong>Global Value Chain 全球价值链</strong><span>不同国家共同参与同一产品或服务的价值创造</span></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="跨国经营相关术语">
+<table><thead><tr><th>词</th><th>中文</th><th>核心意思</th></tr></thead><tbody>
+<tr><td><strong>multinational corporation (MNC)</strong></td><td>跨国公司</td><td>在多个国家开展并协调经营活动的公司。</td></tr>
+<tr><td><strong>multinational enterprise (MNE)</strong></td><td>跨国企业</td><td>更宽泛地强调跨国经营的企业实体，不一定强调 corporation 这种特定公司形式。</td></tr>
+<tr><td><strong>transnational corporation (TNC)</strong></td><td>跨国公司 / 跨国企业</td><td>常强调跨国经营网络的整合；日常和部分研究语境中与 MNC 有重叠。</td></tr>
+<tr><td><strong>foreign direct investment (FDI)</strong></td><td>外国直接投资</td><td>投资者在另一国家建立或取得企业的长期经营利益和影响力。</td></tr>
+<tr><td><strong>subsidiary</strong></td><td>子公司</td><td>由母公司控制的公司实体。</td></tr>
+<tr><td><strong>joint venture</strong></td><td>合资企业</td><td>两个或多个主体共同投资设立或经营的企业。</td></tr>
+<tr><td><strong>global value chain (GVC)</strong></td><td>全球价值链</td><td>产品设计、零部件制造、组装、营销等环节分布在不同国家。</td></tr>
+</tbody></table>
+</div>
+<h3>3. 外贸与跨国公司：最关键的区别</h3>
+<div class="branch-cols">
+<div class="panel"><strong>情形 A：只有跨境交易</strong><p>甲国企业在本国生产产品，然后出口给乙国买家。</p><p><strong>这是 international trade。</strong></p><p>仅凭这笔出口交易，不能判断卖方已经成为跨国公司。</p></div>
+<div class="panel"><strong>情形 B：跨国经营</strong><p>甲国企业在乙国设立子公司或工厂，在当地雇人、采购、生产和销售。</p><p><strong>这涉及 FDI 和跨国经营。</strong></p><p>如果它在多个国家协调经营，就具有 MNC/MNE 的典型特征。</p></div>
+</div>
+<p>跨国公司可以同时进行国际贸易和外国直接投资，但国际贸易本身并不要求企业在国外设立分支机构。反过来，跨国公司也可以在东道国本地生产并本地销售，不一定每件产品都需要跨境运输。</p>
+
+<h2>六、Money、Finance、Capital、Investment：资金如何支持经济活动？</h2>
+<p>企业想扩大生产，需要购买机器、租用厂房、支付工资；消费者可能需要贷款买房；政府需要筹集资金修建公共设施。于是，经济活动中还存在一套<strong>资金筹集、流动和配置的机制</strong>，这就是金融活动所涉及的领域。</p>
+<div class="branch-root"><strong>Financial System 金融体系</strong><br><span class="note">连接资金盈余者与资金需求者，安排资金、风险与期限</span></div>
+<div class="branch-cols">
+<div class="panel"><strong>资金提供者</strong><p>家庭储蓄者、企业、机构投资者等。</p></div>
+<div class="panel"><strong>资金需求者</strong><p>需要融资的企业、家庭与政府等。</p></div>
+</div>
+<div class="flow-arrow">通过金融中介和金融市场连接 ↓</div>
+<div class="branch-cols">
+<div class="panel"><strong>Financial Institutions</strong><p>银行、保险机构、基金等金融机构。</p></div>
+<div class="panel"><strong>Financial Markets</strong><p>股票市场、债券市场、外汇市场等。</p></div>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="金融相关概念表">
+<table><thead><tr><th>词</th><th>中文</th><th>它具体是什么？</th></tr></thead><tbody>
+<tr><td><strong>money</strong></td><td>货币 / 钱</td><td>可用于支付、计价和储藏价值的货币形式。</td></tr>
+<tr><td><strong>finance</strong></td><td>金融 / 财务</td><td>围绕资金筹集、使用、投资和风险管理展开的活动与决策；也可指相关学科或行业。</td></tr>
+<tr><td><strong>financial system</strong></td><td>金融体系</td><td>金融机构、金融市场、金融工具及相关规则组成的系统。</td></tr>
+<tr><td><strong>banking</strong></td><td>银行业务</td><td>存款、贷款、支付和其他银行服务，是金融体系的一部分。</td></tr>
+<tr><td><strong>capital</strong></td><td>资本</td><td>用于生产或创造未来收益的资源。经济学中可以指机器、厂房等实物资本，也可以在金融语境中指资金。</td></tr>
+<tr><td><strong>investment</strong></td><td>投资</td><td>为未来收益或生产能力而投入资源，例如购买设备、建设工厂或购买金融资产。</td></tr>
+<tr><td><strong>credit</strong></td><td>信贷 / 信用</td><td>允许借款人先获得资金或购买力，再按约定偿还。</td></tr>
+<tr><td><strong>loan</strong></td><td>贷款</td><td>借出并需要按约定偿还的资金。</td></tr>
+<tr><td><strong>interest</strong></td><td>利息</td><td>借用资金所支付的价格或报酬。</td></tr>
+</tbody></table>
+</div>
+<p><strong>Finance 不等于 money，也不等于 banking。</strong>Money 是货币本身；banking 是银行业务；finance 的范围更大，涵盖企业融资、个人理财、投资、金融市场和风险管理等。</p>
+<p><strong>Capital 也不只是现金。</strong>一台用于生产的机器属于实物资本（physical capital）；企业发行股票筹集到的资金属于金融资本相关安排。Capital 指生产和投资所使用的资源，而 money 是其中一种资金表现形式。</p>
+<h3>Finance 的三个常见分支</h3>
+<ul>
+<li><strong>Personal Finance 个人金融：</strong>个人和家庭的储蓄、借贷、保险、投资与预算管理。</li>
+<li><strong>Corporate Finance 公司金融：</strong>企业如何融资、投资、分红和管理资本结构。</li>
+<li><strong>Public Finance 公共财政：</strong>政府如何通过税收、支出、债务等筹集和使用公共资金。</li>
+</ul>
+<p>金融体系能够把储蓄转化为融资和投资机会，但它并不直接等同于真实生产。企业融资之后，还需要购买设备、雇用劳动并组织生产，才会形成新的产品和服务。</p>
+
+<h2>七、Economy、Economics、Business、Finance：学科、系统与活动</h2>
+<p>这几个词容易混在一起，因为中文里都可能和“经济”有关，但英语把它们放在不同位置。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Economy Economics Economic Business Finance 概念对照">
+<table><thead><tr><th>词</th><th>词性 / 用法</th><th>精准理解</th><th>常见表达</th></tr></thead><tbody>
+<tr><td><strong>economy</strong></td><td>名词</td><td>一个国家、地区或世界的经济活动及其整体系统。</td><td>the Chinese economy, global economy</td></tr>
+<tr><td><strong>economics</strong></td><td>名词（学科）</td><td>研究稀缺资源如何配置、生产和分配的社会科学。</td><td>study economics, behavioral economics</td></tr>
+<tr><td><strong>economic</strong></td><td>形容词</td><td>与经济、经济体系或经济活动有关。</td><td>economic growth, economic policy</td></tr>
+<tr><td><strong>economical</strong></td><td>形容词</td><td>节省资源、成本或开支的；经济实惠的。</td><td>an economical car, an economical use of energy</td></tr>
+<tr><td><strong>economist</strong></td><td>名词</td><td>经济学家，从事经济学研究或分析的人。</td><td>a labor economist, a chief economist</td></tr>
+<tr><td><strong>business</strong></td><td>名词</td><td>商业经营活动，也可指企业或具体生意。</td><td>business management, business sector</td></tr>
+<tr><td><strong>finance</strong></td><td>名词 / 动词</td><td>金融活动与资金管理；作动词时可表示为某事提供资金。</td><td>corporate finance, finance a project</td></tr>
+</tbody></table>
+</div>
+<p>可以把它们的关系记成：</p>
+<div class="flow">
+<div class="flow-node"><strong>Economy 经济系统</strong><span>真实世界中生产、交换、分配、消费和资金流动的整体</span></div>
+<div class="flow-arrow">经济学研究这个系统 ↓</div>
+<div class="flow-node"><strong>Economics 经济学</strong><span>分析个人、企业、市场、政府和整体经济如何作出选择</span></div>
+<div class="flow-arrow">经济系统中的不同参与者开展活动 ↓</div>
+<div class="branch-cols">
+<div class="flow-node"><strong>Business</strong><span>企业组织经营与生产</span></div>
+<div class="flow-node"><strong>Finance</strong><span>资金筹集、配置与风险管理</span></div>
+</div>
+<div class="flow-arrow">通过市场和贸易发生交换，并与其他经济体相连</div>
+</div>
+
+<h2>八、Microeconomics、Macroeconomics：经济学如何分析经济？</h2>
+<p>经济学是一门学科，但它内部也会从不同尺度分析问题。</p>
+<div class="branch-cols">
+<div class="panel"><strong>Microeconomics 微观经济学</strong><p>研究个人、家庭、企业和单个市场如何作出选择。</p><ul><li>消费者为什么购买某种商品？</li><li>企业如何决定产量和价格？</li><li>供给与需求怎样影响市场价格？</li></ul></div>
+<div class="panel"><strong>Macroeconomics 宏观经济学</strong><p>研究一个国家或地区整体经济的运行状况。</p><ul><li>经济为什么增长或衰退？</li><li>为什么会发生通货膨胀？</li><li>失业率、利率和 GDP 如何变化？</li></ul></div>
+</div>
+<p>常见宏观经济指标：</p>
+<ul>
+<li><strong>GDP (Gross Domestic Product)：</strong>国内生产总值，衡量一定时期内一个经济体境内生产的最终产品和服务的市场价值。</li>
+<li><strong>Inflation：</strong>通货膨胀，整体价格水平持续上涨。</li>
+<li><strong>Unemployment rate：</strong>失业率，衡量劳动力中失业且正在寻找工作者的比例。</li>
+<li><strong>Economic growth：</strong>经济增长，通常指实际产出随时间增加。</li>
+<li><strong>Productivity：</strong>生产率，衡量单位投入能够形成多少产出。</li>
+</ul>
+<p>从支出角度看，GDP 常用以下恒等式表示：</p>
+<div class="equation">\(GDP=C+I+G+(X-M)\)</div>
+<p class="note">C 是消费支出，I 是投资支出，G 是政府购买，X 是出口，M 是进口。净出口（X − M）表示出口减进口。之所以扣除进口，是因为进口商品可能已经计入消费、投资或政府支出，但它们不是在本国生产的。</p>
+<p>这也说明了为什么贸易会出现在宏观经济分析中：国际贸易是各国经济体之间的交换活动，而净出口是 GDP 支出核算的一部分。</p>
+
+<h2>九、把所有概念放进同一个案例：一台跨国生产的笔记本电脑</h2>
+<div class="example-title"><strong>一台电脑从生产到消费者手中</strong><span>用一个连续过程连接商品、企业、商业、金融、外贸和跨国公司</span></div>
+<ol class="stage-list">
+<li><strong>资源与生产（Resources & Production）</strong><p>企业购买芯片、金属、屏幕等 goods，雇用劳动者，并使用机器和技术制造电脑。企业是 firm；制造出来的电脑是 product 和 good。</p></li>
+<li><strong>供应商与商业活动（Business & Commerce）</strong><p>供应商向制造商销售零部件，物流公司负责运输，批发商和零售商组织销售。这些是 business 活动，其中的商品流通属于 commerce，具体买卖属于 trade。</p></li>
+<li><strong>资金与投资（Finance & Investment）</strong><p>制造商用自有资金或贷款购买设备、建设工厂。贷款属于 credit/loan；设备投资提升未来生产能力；银行业务属于 banking，相关资金安排属于 finance。</p></li>
+<li><strong>跨国生产（MNC & Global Value Chain）</strong><p>如果企业在多个国家设立或控制工厂、研发中心和销售子公司，并协调各地生产，它就具有跨国企业（MNE/MNC）的典型特征。不同国家共同参与的生产环节构成全球价值链。</p></li>
+<li><strong>跨境销售（International Trade）</strong><p>电脑从一个国家出口到另一个国家，是 export；购买国发生 import。这是 international trade，也可以从某个国家的角度称为 foreign trade。</p></li>
+<li><strong>消费与宏观结果（Consumption & Economy）</strong><p>消费者购买电脑构成消费。企业的生产、员工收入、物流服务、零售销售和跨境贸易共同成为经济活动的一部分，最终反映在就业、产出和 GDP 等指标中。</p></li>
+</ol>
+<div class="keyline"><strong>这条链路中的角色：</strong>电脑是 good / product；企业是 firm / company；经营行为是 business；商品流通是 commerce；买卖是 trade；跨境销售是 international trade；在多个国家组织生产的企业是 MNC；为设备和工厂筹钱是 finance；所有这些活动共同构成 economy 的一部分，而 economics 研究它们如何运行。</div>
+
+<h2>十、词汇定位器：看到一个词，先判断它属于哪个维度</h2>
+<p>选择一个术语，先看它在经济体系里处于什么位置，再看它和相邻概念的区别。</p>
+<div class="interactive" id="term-explorer">
+<div class="control-grid">
+<label for="term-select">选择经济学术语
+<select id="term-select">
+<option value="economy">economy</option>
+<option value="economics">economics</option>
+<option value="commodity">commodity</option>
+<option value="goods">goods</option>
+<option value="product">product</option>
+<option value="business">business</option>
+<option value="firm">firm</option>
+<option value="company">company</option>
+<option value="commerce">commerce</option>
+<option value="trade">trade</option>
+<option value="foreign-trade">foreign trade</option>
+<option value="international-trade">international trade</option>
+<option value="mnc">multinational corporation (MNC)</option>
+<option value="fdi">foreign direct investment (FDI)</option>
+<option value="finance">finance</option>
+<option value="capital">capital</option>
+<option value="investment">investment</option>
+<option value="market">market</option>
+</select></label>
+<div class="result" aria-live="polite">
+<p><strong>所属维度</strong><span id="term-category">整体系统</span></p>
+<p><strong>核心问题</strong><span id="term-question">整个经济活动系统是什么？</span></p>
+<p><strong>准确理解</strong><span id="term-meaning">一个国家、地区或世界范围内经济活动及其组织方式的整体。</span></p>
+<p><strong>相邻概念</strong><span id="term-neighbors">economics 研究 economy；business 和 finance 是经济系统中的活动。</span></p>
+</div>
+</div>
+</div>
+
+<h2>十一、最重要的全局记忆表</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="经济学概念全局记忆表">
+<table><thead><tr><th>你看到的词</th><th>先把它放在哪一层？</th><th>不要把它误认为</th></tr></thead><tbody>
+<tr><td>economy</td><td>整个经济体系</td><td>economics 这门学科</td></tr>
+<tr><td>economics</td><td>研究经济运行的学科</td><td>某个国家的经济本身</td></tr>
+<tr><td>commodity / goods / product</td><td>生产和交换的对象</td><td>企业或贸易行为</td></tr>
+<tr><td>business / firm / company</td><td>经营活动或组织主体</td><td>商品本身</td></tr>
+<tr><td>commerce / trade</td><td>商品流通和买卖交换</td><td>整个经济体系</td></tr>
+<tr><td>foreign / international trade</td><td>跨国商品与服务交换</td><td>跨国公司本身</td></tr>
+<tr><td>MNC / MNE</td><td>跨国经营的组织主体</td><td>只做进出口贸易的普通公司</td></tr>
+<tr><td>finance / banking</td><td>资金配置与金融服务</td><td>商品生产和货币本身</td></tr>
+<tr><td>capital / investment</td><td>生产资源与未来收益导向的投入</td><td>所有日常意义上的钱</td></tr>
+<tr><td>market</td><td>买卖双方交换的机制或场所</td><td>只指一个实体商场</td></tr>
+</tbody></table>
+</div>
+
+<h2>十二、建议按这个顺序建立经济学概念</h2>
+<ol>
+<li><strong>先理解 economy：</strong>经济不是“钱的总和”，而是社会围绕稀缺资源进行生产、分配、交换和消费的系统。</li>
+<li><strong>再理解 goods / services / commodity：</strong>明确经济活动处理的对象是什么，商品和服务有什么区别。</li>
+<li><strong>然后理解 firm / business / commerce / trade：</strong>明确谁在生产和经营，以及产品如何被买卖和流通。</li>
+<li><strong>接着理解 international trade / MNC / FDI：</strong>把同样的生产与交易关系扩展到国家之间，区分跨境交易与跨国经营。</li>
+<li><strong>最后理解 finance / capital / investment：</strong>理解资金如何支持生产、消费和企业扩张，再学习 GDP、通胀、失业和经济增长等宏观问题。</li>
+</ol>
+<blockquote><strong>最终记忆骨架：</strong><br>Economy 是整个经济系统；Economics 研究这个系统；Goods、Services 和 Commodities 是经济活动的对象；Firms 通过 Business 组织生产；Commerce 和 Trade 连接买卖双方；International Trade 让不同国家交换产品和服务；MNC 让企业跨国组织经营；Finance 则安排资金和资本流动。它们不是并列的同义词，而是同一个经济体系中的不同组成部分。</blockquote>
+</article>
+<script>
+(function(){
+"use strict";
+const terms={
+economy:{category:"整体系统",question:"整个经济活动系统是什么？",meaning:"一个国家、地区或世界范围内经济活动及其组织方式的整体。",neighbors:"economics 研究 economy；business 和 finance 是经济系统中的活动。"},
+economics:{category:"学科",question:"我们如何研究经济运行？",meaning:"研究稀缺资源如何配置，以及个人、企业、市场和政府如何作出经济选择的社会科学。",neighbors:"economy 是研究对象；microeconomics 和 macroeconomics 是两个主要分析层次。"},
+commodity:{category:"交易对象 / 商品概念",question:"某种产品如何作为商品进入交换？",meaning:"商业语境常指标准化、大宗交易的商品；政治经济学语境可指为交换而生产的劳动产品。",neighbors:"goods 强调有形物品；product 强调生产产出；commodity 强调商品交换关系或标准化交易。"},
+goods:{category:"交易对象 / 有形产品",question:"经济活动中交换的物品是什么？",meaning:"通常指满足需求的有形经济物品，常与 services 对举。",neighbors:"product 的范围通常更宽；goods and services 是常见经济统计分类。"},
+product:{category:"生产产出",question:"生产活动形成了什么成果？",meaning:"生产过程的产出，可以是有形商品，也可以是服务。",neighbors:"goods 是有形产品；services 是服务；commodity 是从交换角度讨论的商品。"},
+business:{category:"经营活动 / 主体",question:"企业在做什么经营活动？",meaning:"既可以指商业经营活动，也可以在具体语境中指一家企业或生意。",neighbors:"firm 常指经济分析中的企业单位；company 强调公司组织；commerce 和 trade 侧重交换流通。"},
+firm:{category:"经济组织主体",question:"谁在作出生产和定价决策？",meaning:"经济学中常用来指组织生产、雇用资源并作出经营决策的企业单位。",neighbors:"company 更突出法律和组织身份；business 还可以指经营活动本身。"},
+company:{category:"法律 / 组织主体",question:"企业以什么组织形式存在？",meaning:"通常指依法设立的公司组织；具体法律属性依国家制度而定。",neighbors:"firm 是经济学常见分析用语；corporation 强调具有独立法人资格的公司形态。"},
+commerce:{category:"交换与流通活动",question:"商品如何进入交易和流通？",meaning:"围绕商品与服务交换展开的商业活动，广义上也会包含交易相关的支持活动。",neighbors:"trade 更聚焦买卖交换；business 范围更宽，可以包括生产、管理和经营。"},
+trade:{category:"交换活动",question:"谁向谁买卖或交换了什么？",meaning:"商品或服务的买卖与交换，可以发生在国内，也可以跨越国界。",neighbors:"commerce 还可能包含物流、仓储等流通支持；international trade 是跨国贸易。"},
+"foreign-trade":{category:"跨国交换 / 国家视角",question:"一个国家与其他国家之间发生了什么贸易？",meaning:"从特定国家角度描述其与外国之间的进出口活动，即对外贸易或外贸。",neighbors:"international trade 强调国家之间的国际交换；import 和 export 是具体进出口活动。"},
+"international-trade":{category:"跨国交换 / 国际视角",question:"不同国家如何交换商品和服务？",meaning:"跨越国界发生的商品和服务交换，通常从全球或国家之间的关系来观察。",neighbors:"foreign trade 通常以某一个国家为观察中心；贸易不要求企业在国外设立公司。"},
+mnc:{category:"跨国经营组织",question:"企业如何在多个国家组织经营？",meaning:"在多个国家拥有或控制经营活动，并协调生产、销售、研发等业务的跨国公司。",neighbors:"MNE 是更宽泛的跨国企业称呼；FDI 是跨国投资方式；国际贸易只是跨境交换。"},
+fdi:{category:"跨国投资 / 资金流动",question:"投资者如何在国外建立或控制长期经营利益？",meaning:"外国直接投资，通常涉及在另一国家建立企业或取得足以产生持续影响的经营利益。",neighbors:"MNC 是跨国经营主体；FDI 是其可能采用的投资方式；证券组合投资通常不以控制经营为目的。"},
+finance:{category:"资金配置活动",question:"经济主体如何筹集、使用和管理资金？",meaning:"围绕融资、投资、资金管理和风险安排展开的活动，也可指相应学科或行业。",neighbors:"money 是货币；banking 是银行业务；capital 是用于生产或投资的资源。"},
+capital:{category:"生产资源 / 资本",question:"哪些资源能够支持未来生产？",meaning:"用于生产或创造未来收益的资源；可以指机器厂房等实物资本，也可以在金融语境中指资金。",neighbors:"money 是货币；investment 是投入资源的行为；finance 组织资金筹集和使用。"},
+investment:{category:"投入与积累",question:"现在投入资源是为了获得什么未来收益？",meaning:"为未来收益或生产能力而投入资源，例如购买设备、建设工厂或购买金融资产。",neighbors:"capital 是投入或使用的资源；finance 是资金安排与决策活动。"},
+market:{category:"交换机制",question:"买方和卖方如何形成交易与价格？",meaning:"买卖双方相互作用并进行交换的机制或制度安排，不一定是一个实体地点。",neighbors:"supply 和 demand 影响市场价格；trade 是具体交换活动；commerce 包含更广的商业流通。"}
+};
+const select=document.getElementById("term-select");
+const fields={
+category:document.getElementById("term-category"),
+question:document.getElementById("term-question"),
+meaning:document.getElementById("term-meaning"),
+neighbors:document.getElementById("term-neighbors")
+};
+function update(){
+const item=terms[select.value];
+if(!item)return;
+Object.keys(fields).forEach(key=>{fields[key].textContent=item[key];});
+}
+select.addEventListener("change",update);
+update();
+})();
+</script>
+</body>
+</html>
