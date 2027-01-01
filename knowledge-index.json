@@ -1,5 +1,24 @@
 [
   {
+    "id": "2027-01-01-evaluation-set-vs-dataset-splits",
+    "title": "Evaluation Set 与训练集、验证集、测试集的区别",
+    "category": "深度学习",
+    "tags": [
+      "深度学习",
+      "机器学习",
+      "数据集划分",
+      "Training Set",
+      "Validation Set",
+      "Test Set",
+      "Evaluation Set",
+      "SCI-CQA",
+      "模型评估"
+    ],
+    "summary": "区分训练集、验证集、测试集与 Evaluation Set 的概念层次，解释各自在模型开发生命周期中的职责，并结合 SCI-CQA 论文说明 Evaluation Set 如何承担独立基准测试集的作用。",
+    "date": "2027-01-01",
+    "path": "pages/computer-science/deep-learning/2027-01-01-evaluation-set-vs-dataset-splits.html"
+  },
+  {
     "id": "2027-01-01-political-science-concept-map",
     "title": "政治学的全局概念体系：理解民主、共和与政治制度的关系",
     "category": "政治学",
